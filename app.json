@@ -1,0 +1,41 @@
+{
+  "expo": {
+    "name": "BirdieUp",
+    "slug": "birdieup",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#1f7a4d"
+    },
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.birdieup.app"
+    },
+    "android": {
+      "package": "com.birdieup.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#1f7a4d",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      }
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-image",
+      "expo-font",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "BirdieUp uses your location to show golf courses near you."
+        }
+      ]
+    ]
+  }
+}
