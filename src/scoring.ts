@@ -65,15 +65,18 @@ export interface PlayerResult {
   gross: number
   net: number
   points: number
-  thru: number // holes with a score entered
+  thru: number // holes finished: scored or picked up
+  pickedUp: number // holes without a score because the player picked up
+  /** Gross for handicap purposes: picked-up holes count as net double bogey (WHS). Equals `gross` without pick-ups. */
+  handicapGross: number
   parPlayed: number
   holePoints: number[] // indexed by hole (0–17)
   holeNet: (number | null)[]
 }
 
-export function playerResult(scores: Scores, ph: number, c: Course, holes: number[] = ALL_HOLES): PlayerResult {
+export function playerResult(scores: Scores, ph: number, c: Course, holes: number[] = ALL_HOLES, pickups: boolean[] = []): PlayerResult {
   const strokes = strokeAllocation(ph, c, holes)
-  let gross = 0, points = 0, thru = 0, given = 0, parPlayed = 0
+  let gross = 0, points = 0, thru = 0, given = 0, parPlayed = 0, pickedUp = 0, pickupStrokes = 0
   const holePoints: number[] = Array(18).fill(0)
   const holeNet: (number | null)[] = Array(18).fill(null)
   for (const i of holes) {
@@ -84,9 +87,12 @@ export function playerResult(scores: Scores, ph: number, c: Course, holes: numbe
     if (s != null) {
       gross += s; thru++; given += strokes[i]; parPlayed += c.par[i]
       holeNet[i] = s - strokes[i]
+    } else if (pickups[i]) {
+      pickedUp++; thru++
+      pickupStrokes += c.par[i] + 2 + strokes[i]
     }
   }
-  return { gross, net: gross - given, points, thru, parPlayed, holePoints, holeNet }
+  return { gross, net: gross - given, points, thru, pickedUp, handicapGross: gross + pickupStrokes, parPlayed, holePoints, holeNet }
 }
 
 const sum = (a: number[]) => a.reduce((x, y) => x + y, 0)
@@ -124,17 +130,19 @@ export function scoreForDifferential(target: number, c: Course): number {
   return Math.floor(target * (c.slope / 113) + c.rating)
 }
 
+/** WHS: how many of your best rounds count, and the adjustment, for the number of rounds you have (3–20). */
+const INDEX_TABLE: [maxRounds: number, best: number, adjustment: number][] = [
+  [3, 1, -2], [4, 1, -1], [5, 1, 0], [6, 2, -1], [8, 2, 0], [11, 3, 0],
+  [14, 4, 0], [16, 5, 0], [18, 6, 0], [19, 7, 0], [20, 8, 0],
+]
+export const roundsCounted = (n: number) => INDEX_TABLE.find(([max]) => Math.min(20, n) <= max)![1]
+
 /** WHS index from differentials (most recent last). Uses the last 20 and the official count table. */
 export function handicapIndex(diffs: number[]): number | null {
   const recent = diffs.slice(-20)
   const n = recent.length
   if (n < 3) return null
-  const table: [number, number, number][] = [
-    // [max rounds, best N to average, adjustment]
-    [3, 1, -2], [4, 1, -1], [5, 1, 0], [6, 2, -1], [8, 2, 0], [11, 3, 0],
-    [14, 4, 0], [16, 5, 0], [18, 6, 0], [19, 7, 0], [20, 8, 0],
-  ]
-  const [, best, adj] = table.find(([max]) => n <= max)!
+  const [, best, adj] = INDEX_TABLE.find(([max]) => n <= max)!
   const sorted = [...recent].sort((a, b) => a - b).slice(0, best)
   const idx = sum(sorted) / best + adj
   return Math.min(54, Math.round(idx * 10) / 10)

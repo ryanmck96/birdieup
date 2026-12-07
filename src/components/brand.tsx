@@ -4,7 +4,7 @@ import { AccessibilityInfo, Animated, Easing, Pressable, StyleSheet, View, type 
 import { Image, type ImageProps } from 'expo-image'
 import { LinearGradient } from 'expo-linear-gradient'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { color, radius, shadow, size, space, tee as teeColors } from '../theme'
+import { color, radius, shadow, size, space, tee as teeColors, type AvatarTint } from '../theme'
 import { images, type IconName } from '../assets'
 import { Dot, Icon, Location, Text } from './primitives'
 import { IconButton } from './controls'
@@ -39,21 +39,27 @@ export function Topo({ variant = 'header', style }: { variant?: 'header' | 'auth
 
 export interface HandicapSummary {
   index: number | string
-  ghin?: string
+  member?: { label: string; value: string }
   club?: string
   rounds: number | string
   best: number | string
   avg: number | string
 }
 
-export function AppHeader({ onProfile, handicap, collapsed }: { onProfile: () => void; handicap: HandicapSummary; collapsed?: boolean }) {
+export function AppHeader({ onProfile, photo, handicap, collapsed }: { onProfile: () => void; photo?: string; handicap: HandicapSummary; collapsed?: boolean }) {
   const insets = useSafeAreaInsets()
   return (
     <View style={[s.header, { paddingTop: insets.top }]}>
       <Topo />
       <View style={s.headerBar}>
         <Logo />
-        <IconButton icon="user" label="Profile" size={size.icon.xs} framed onPress={onProfile} />
+        {photo
+          ? (
+            <Pressable accessibilityRole="button" accessibilityLabel="Profile" onPress={onProfile} hitSlop={10}>
+              <Image source={photo} contentFit="cover" style={s.headerPhoto} />
+            </Pressable>
+          )
+          : <IconButton icon="user" label="Profile" size={size.icon.xs} framed onPress={onProfile} />}
       </View>
       <View style={{ padding: space.lg }}>
         <HandicapCard {...handicap} collapsed={collapsed} />
@@ -62,7 +68,7 @@ export function AppHeader({ onProfile, handicap, collapsed }: { onProfile: () =>
   )
 }
 
-export function HandicapCard({ index, ghin, club, rounds, best, avg, collapsed }: HandicapSummary & { collapsed?: boolean }) {
+export function HandicapCard({ index, member, club, rounds, best, avg, collapsed }: HandicapSummary & { collapsed?: boolean }) {
   if (collapsed) {
     return (
       <View style={[s.hcCard, s.hcCollapsed]}>
@@ -79,7 +85,7 @@ export function HandicapCard({ index, ghin, club, rounds, best, avg, collapsed }
           <Text variant="displayXl" color="textAccent" accessibilityLabel={`Handicap index ${index}`}>{index}</Text>
         </View>
         <View style={{ gap: space.lg, alignItems: 'flex-end', flexShrink: 1 }}>
-          {ghin ? <Meta label="GHIN No:" value={ghin} /> : null}
+          {member ? <Meta label={`${member.label}:`} value={member.value} /> : null}
           {club ? <Meta label="Member of" value={club} /> : null}
         </View>
       </View>
@@ -141,6 +147,13 @@ export function PhotoCarousel({ photos, cardWidth = 175, cardHeight = 209, gap =
 
 // ---------- Tab bar ----------
 
+// Play and the bump share a centre, so the white ring between them is even all the way round.
+const PLAY_RING = 6
+const BUMP_STROKE = 1
+const BUMP = size.tabBarPlay + 2 * (PLAY_RING + BUMP_STROKE)
+/** How far the bump rises above the bar. */
+const TAB_BUMP_RISE = 11
+
 export interface TabItem { key: string; label: string; icon: IconName; focused: boolean; onPress: () => void }
 
 /** Bottom bar with the raised Play button in the middle. Two tabs either side. */
@@ -155,12 +168,13 @@ export function TabBar({ left, right, onPlay }: { left: TabItem[]; right: TabIte
   )
   return (
     <View style={s.tabWrap} pointerEvents="box-none">
-      <View style={s.tabBump} />
       <View style={[s.tabBar, { paddingBottom: Math.max(insets.bottom, space.lg) }]}>
         {left.map(tab)}
         <View style={s.playSlot} />
         {right.map(tab)}
       </View>
+      {/* Drawn over the bar and cut off just below its top line, so the line stops at the bump and the two read as one outline. */}
+      <View style={s.tabBumpClip} pointerEvents="none"><View style={s.tabBump} /></View>
       {/* Lives inside tabWrap (not overflowing the bar) so the whole circle is tappable on Android. */}
       <View style={s.playLayer} pointerEvents="box-none">
         <Pressable onPress={onPlay} accessibilityRole="button" accessibilityLabel="Play a round" style={({ pressed }) => [s.play, pressed && { transform: [{ scale: 0.96 }] }]}>
@@ -176,6 +190,8 @@ export function TabBar({ left, right, onPlay }: { left: TabItem[]; right: TabIte
 
 export interface RoundFeedCardProps {
   playerName: string
+  playerPhoto?: string
+  playerTint?: AvatarTint
   playerIndex: number | string
   course: string
   location: string
@@ -186,7 +202,7 @@ export interface RoundFeedCardProps {
   likes: number
   liked: boolean
   comments: number
-  latestComment?: { author: string; text: string; ago: string }
+  latestComment?: CommentProps
   onPress: () => void
   onLike: () => void
 }
@@ -208,7 +224,7 @@ export function RoundFeedCard(p: RoundFeedCardProps) {
     <View style={s.feedCard}>
      <Pressable onPress={p.onPress} accessibilityRole="button" accessibilityLabel={`${p.playerName}'s round at ${p.course}`}>
       <View style={{ flexDirection: 'row', gap: space.md, padding: space.lg }}>
-        <Avatar name={p.playerName} />
+        <Avatar name={p.playerName} photo={p.playerPhoto} tint={p.playerTint} />
         <View style={{ gap: space.md, flexShrink: 1 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.xs }}>
             <Text variant="label" numberOfLines={1} style={{ flexShrink: 1 }}>{p.playerName}</Text>
@@ -261,10 +277,12 @@ export function RoundFeedCard(p: RoundFeedCardProps) {
   )
 }
 
-export function CommentBubble({ author, text, ago }: { author: string; text: string; ago: string }) {
+export interface CommentProps { author: string; photo?: string; tint?: AvatarTint; text: string; ago: string }
+
+export function CommentBubble({ author, photo, tint, text, ago }: CommentProps) {
   return (
     <View style={s.comment}>
-      <Avatar name={author} size="sm" tone="info" />
+      <Avatar name={author} photo={photo} tint={tint} size="sm" tone="info" />
       <View style={{ flex: 1, gap: space.sm }}>
         <Text variant="captionStrong">{author}</Text>
         <Text variant="bodySm">{text}</Text>
@@ -283,26 +301,28 @@ const s = StyleSheet.create({
     boxShadow: shadow.header, overflow: 'hidden', zIndex: 2,
   },
   headerBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space.xxl, paddingVertical: space.sm },
+  headerPhoto: { width: size.icon.lg, height: size.icon.lg, borderRadius: radius.pill, borderWidth: 1, borderColor: color.surface },
   hcCard: { backgroundColor: color.surfaceInverseDeep, borderRadius: radius.xl, padding: space.xl, overflow: 'hidden' },
   hcCollapsed: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: space.md },
   photoCard: { borderRadius: radius.lg, borderWidth: 2, borderColor: color.bg, overflow: 'hidden', backgroundColor: color.surface },
   // Bump and Play are centred by the wrapper; tabs share the remaining width equally so it works on any screen width.
   tabWrap: { position: 'absolute', left: 0, right: 0, bottom: 0, alignItems: 'center' },
+  tabBumpClip: { position: 'absolute', top: 0, width: BUMP, height: TAB_BUMP_RISE + BUMP_STROKE, overflow: 'hidden' },
   tabBump: {
-    position: 'absolute', top: 0, width: 88, height: 88, borderRadius: 44,
-    backgroundColor: color.surface, borderWidth: 1, borderColor: color.tabBarBorder,
+    width: BUMP, height: BUMP, borderRadius: BUMP / 2,
+    backgroundColor: color.surface, borderWidth: BUMP_STROKE, borderColor: color.tabBarBorder,
   },
   tabBar: {
-    marginTop: 16, alignSelf: 'stretch', flexDirection: 'row', alignItems: 'flex-start',
+    marginTop: TAB_BUMP_RISE, alignSelf: 'stretch', flexDirection: 'row', alignItems: 'flex-start',
     backgroundColor: color.surface, borderWidth: 1, borderBottomWidth: 0, borderColor: color.tabBarBorder,
     borderTopLeftRadius: radius.xxl, borderTopRightRadius: radius.xxl, paddingTop: space.lg, paddingHorizontal: space.sm,
   },
   tab: { flex: 1, alignItems: 'center', gap: space.xxs, paddingVertical: space.xs },
   playSlot: { width: size.tabBarPlay + space.lg },
-  playLayer: { position: 'absolute', top: 11, left: 0, right: 0, alignItems: 'center' },
+  playLayer: { position: 'absolute', top: PLAY_RING + BUMP_STROKE, left: 0, right: 0, alignItems: 'center' },
   play: {
     width: size.tabBarPlay, height: size.tabBarPlay, borderRadius: size.tabBarPlay / 2,
-    backgroundColor: color.primary, borderWidth: 6, borderColor: color.surface, alignItems: 'center', justifyContent: 'center', gap: space.xxs,
+    backgroundColor: color.primary, alignItems: 'center', justifyContent: 'center', gap: space.xxs,
   },
   feedCard: { backgroundColor: color.surface, borderRadius: radius.xl, borderWidth: 1, borderColor: color.border, boxShadow: shadow.card, overflow: 'hidden' },
   photoPanel: { height: 297, borderRadius: radius.md, overflow: 'hidden', padding: space.lg, gap: space.md, justifyContent: 'flex-end', backgroundColor: color.surfaceSunken },

@@ -4,7 +4,7 @@ import { View } from 'react-native'
 import { space } from '../theme'
 import { Avatar, Button, Card, ListRow, Screen, StatRow, Text, TextField, TopBar } from '../components'
 import { addPlayer, useStore } from '../store'
-import { fmtDate, fmtIndex, headToHead, me, playerById, playerStats, roundCourse } from '../domain'
+import { fmtDate, fmtIndex, headToHead, me, playerById, playerStats, roundCourse, roundStats } from '../domain'
 import { DataTable, TAB_BAR_SPACE } from './shared'
 import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs'
 import type { ScreenProps, TabParams } from '../navigation'
@@ -32,7 +32,7 @@ export function FriendsScreen({ navigation }: BottomTabScreenProps<TabParams, 'F
           { key: 'pos', title: '#', flex: 0.4, render: (_, i) => i + 1 },
           { key: 'name', title: 'Player', flex: 2.6, render: r => (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
-              <Avatar name={r.p.name} size="sm" tone={r.p.id === user.id ? 'info' : 'primary'} />
+              <Avatar name={r.p.name} photo={r.p.photo} tint={r.p.tint} size="sm" tone={r.p.id === user.id ? 'info' : 'primary'} />
               <Text variant="labelMedium" numberOfLines={1} style={{ flexShrink: 1 }}>{r.p.name}</Text>
             </View>
           ) },
@@ -91,7 +91,7 @@ export function FriendScreen({ route, navigation }: ScreenProps<'Friend'>) {
           : <>
               <StatRow stats={[{ label: 'You won', value: h.wins }, { label: 'They won', value: h.losses }, { label: 'Halved', value: h.halved }]} />
               <Text variant="caption" color="textSecondary">
-                Across {h.played} round{h.played > 1 ? 's' : ''}, you average {Math.abs(h.avgDiff!)} shots {h.avgDiff! <= 0 ? 'better' : 'worse'} per round.
+                {h.avgDiff == null ? `From ${h.played} round${h.played > 1 ? 's' : ''} together.` : `Across ${h.played} round${h.played > 1 ? 's' : ''}, you average ${Math.abs(h.avgDiff)} shots ${h.avgDiff <= 0 ? 'better' : 'worse'} per round.`}
               </Text>
             </>}
       </Card>
@@ -101,10 +101,9 @@ export function FriendScreen({ route, navigation }: ScreenProps<'Friend'>) {
         <View>
           {history.map((r, i) => {
             const c = roundCourse(state, r)
-            const gross = r.holes.reduce((a, hole) => a + (r.scores[friend.id]?.[hole] ?? 0), 0)
             return (
               <ListRow key={r.id} title={c?.name ?? 'Course'} subtitle={`${fmtDate(r.date)} · ${r.holes.length} holes`}
-                trailing={<Text variant="title">{gross}</Text>} divider={i < history.length - 1}
+                trailing={<Text variant="title">{roundStats(r, friend.id, state).gross}</Text>} divider={i < history.length - 1}
                 onPress={() => navigation.navigate('RoundDetail', { id: r.id })} />
             )
           })}

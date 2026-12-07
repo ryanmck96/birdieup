@@ -48,6 +48,7 @@ export const color = {
   primary: palette.forest800,
   onPrimary: palette.mint50,
   accent: palette.neon500,
+  selected: palette.green500, // chosen score, putts or penalty; pair with `text` (4.6:1), not mint (2.9:1)
   success: palette.green500,
   info: palette.blue500,
   danger: '#c0392b', // not in Figma yet: destructive actions
@@ -74,6 +75,7 @@ export const space = {
 } as const
 
 export const radius = {
+  xs: 4, // score, putt and penalty tiles
   sm: 8, // stat tile
   md: 12, // inner panel
   lg: 16, // photo card
@@ -90,12 +92,25 @@ export const shadow = {
 } as const
 
 export const size = {
+  scoreTile: 56,
+  choiceTile: 44, // 40 in Figma, raised to the minimum comfortable touch size
   control: 42, // button and input height
-  avatar: { sm: 24, md: 40 },
+  avatar: { sm: 24, md: 40, lg: 96 },
   icon: { xs: 16, sm: 20, md: 24, lg: 28 },
   tabBarPlay: 76,
   screenGutter: 16,
 } as const
+
+/** Colours players can pick for their initials. All pass 4.5:1 with mint text. */
+export const avatarTint = {
+  forest: palette.forest800,
+  blue: '#2c67cf',
+  purple: '#6b4fbb',
+  teal: '#0f766e',
+  orange: '#b5541c',
+  red: '#b3362b',
+} as const
+export type AvatarTint = keyof typeof avatarTint
 
 export const tee = {
   black: '#1b1b1b',

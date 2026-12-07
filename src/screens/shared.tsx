@@ -5,7 +5,7 @@ import { color, radius, space } from '../theme'
 import { Card, Text } from '../components'
 import type { Course } from '../scoring'
 import type { Round } from '../store'
-import type { Standing } from '../domain'
+import { orNR, type Standing } from '../domain'
 
 /** Space screens leave under content so the floating tab bar doesn't cover it. */
 export const TAB_BAR_SPACE = 120
@@ -75,9 +75,9 @@ export function Scorecard({ round, course, table }: { round: Round; course: Cour
               <Cell w={72}><Text variant="caption" numberOfLines={1} style={{ width: 68 }}>{t.player.name}</Text></Cell>
               {holes.map(h => {
                 const sc = round.scores[t.player.id]?.[h] ?? null
-                return <Cell key={h}><View style={[s.mark, markStyle(sc, course.par[h])]}><Text variant="caption">{sc ?? '–'}</Text></View></Cell>
+                return <Cell key={h}><View style={[s.mark, markStyle(sc, course.par[h])]}><Text variant="caption">{sc ?? (round.pickups?.[t.player.id]?.[h] ? 'PU' : '–')}</Text></View></Cell>
               })}
-              <Cell w={40} strong>{t.res.gross}</Cell>
+              <Cell w={40} strong>{orNR(t.res.gross, t.res.pickedUp)}</Cell>
             </View>
           ))}
         </View>

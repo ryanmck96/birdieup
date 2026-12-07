@@ -2,35 +2,91 @@
 import { useState } from 'react'
 import { View } from 'react-native'
 import { space } from '../theme'
-import { Avatar, Button, Card, Screen, SegmentedControl, Text, TextField, TopBar } from '../components'
+import { Button, Card, ChoiceChips, Screen, SegmentedControl, Text, TextField, TopBar } from '../components'
+import { isAutoHandicap } from '../autoHandicap'
 import { initialState, uid, updateMe, updateProfile, useStore, type CourseRecord, type Tee } from '../store'
 import { fmtIndex, me } from '../domain'
-import { confirm } from './shared'
+import { HANDICAP_BODIES, memberPrefix, parseIndex, parsePhone, USUAL_TEES, type HandicapBody } from '../signup'
+import { AvatarEditor } from './ProfileFields'
+import { isTestRound, makeTestRounds } from '../testRounds'
+import { confirm, notify } from './shared'
 import type { ScreenProps } from '../navigation'
 
 export function ProfileScreen({ navigation }: ScreenProps<'Profile'>) {
   const [state, setState] = useStore()
   const user = me(state)
-  const [index, setIndex] = useState(String(user.index))
+  const { profile } = state
+  const auto = isAutoHandicap(profile)
+  const following = auto && profile.startIndex != null // enough rounds for an estimate
+  const [index, setIndex] = useState(fmtIndex(profile.startIndex ?? user.index))
+  const [goal, setGoal] = useState(profile.goalIndex == null ? '' : fmtIndex(profile.goalIndex))
+  const [phone, setPhone] = useState(profile.phone ?? '')
 
+  // Typed values are saved as soon as they're valid; until then the last good one stays.
   return (
     <Screen header={<TopBar title="Profile" onBack={navigation.goBack} />}>
+      <AvatarEditor name={user.name} photo={user.photo} tint={user.tint} onPhoto={photo => updateMe(setState, { photo })} onTint={tint => updateMe(setState, { tint })} />
       <View style={{ alignItems: 'center', gap: space.sm }}>
-        <Avatar name={user.name} />
         <Text variant="title">{user.name}</Text>
-        <Text variant="caption" color="textSecondary">{state.profile.email}</Text>
+        <Text variant="caption" color="textSecondary">{profile.email}</Text>
       </View>
       <Card style={{ gap: space.lg }}>
         <TextField label="Name" value={user.name} onChangeText={name => updateMe(setState, { name })} />
-        <TextField label="Handicap index" keyboardType="numbers-and-punctuation" value={index}
-          onChangeText={v => { setIndex(v); const n = Number(v.replace('+', '-')); if (v !== '' && !isNaN(n)) updateMe(setState, { index: n }) }} />
-        <Text variant="caption" color="textSecondary">Currently {fmtIndex(user.index)}. Enter plus handicaps as +2.1.</Text>
-        <TextField label="GHIN number" keyboardType="number-pad" value={state.profile.ghin ?? ''} onChangeText={ghin => updateProfile(setState, { ghin })} />
-        <TextField label="Home club" placeholder="e.g. The Els Club, Dubai" value={state.profile.club ?? ''} onChangeText={club => updateProfile(setState, { club })} />
+        <TextField label="Mobile number" keyboardType="phone-pad" autoComplete="tel" placeholder="+971 50 123 4567" value={phone}
+          error={phone.trim() && !parsePhone(phone) ? 'Enter the full number with its country code.' : undefined}
+          onChangeText={v => { setPhone(v); const n = parsePhone(v); if (n || !v.trim()) updateProfile(setState, { phone: n ?? undefined }) }} />
+        <TextField label="Home club" placeholder="The Els Club, Dubai" value={profile.club ?? ''} onChangeText={club => updateProfile(setState, { club })} />
+        <ChoiceChips label="Usual tees" options={USUAL_TEES.map(t => ({ value: t as string, label: t }))} value={profile.usualTee} onChange={usualTee => updateProfile(setState, { usualTee })} />
       </Card>
+      <Card style={{ gap: space.lg }}>
+        <SegmentedControl label="Handicap" value={auto ? 'auto' : 'official'} options={[{ value: 'auto', label: 'From my rounds' }, { value: 'official', label: 'Official' }]}
+          onChange={v => { setIndex(fmtIndex(profile.startIndex ?? user.index)); updateProfile(setState, { autoHandicap: v === 'auto' }) }} />
+        {following
+          ? <TextField label="Handicap index" value={fmtIndex(user.index)} editable={false} hint="Updates automatically after every full 18-hole round." />
+          : (
+            <TextField label={auto ? 'Starting handicap' : 'Handicap index'} keyboardType="numbers-and-punctuation" value={index} maxLength={5}
+              hint={auto ? 'Used until you have 3 full rounds. Then it updates from your scores.' : 'Enter plus handicaps as +2.1.'}
+              error={parseIndex(index) == null ? `Enter a number from +10 to 54. Still using ${fmtIndex(user.index)}.` : undefined}
+              onChangeText={v => { setIndex(v); const n = parseIndex(v); if (n != null) updateMe(setState, { index: n }) }} />
+          )}
+        <TextField label="Handicap goal" keyboardType="numbers-and-punctuation" value={goal} maxLength={5}
+          error={goal.trim() && parseIndex(goal) == null ? 'Enter a number from +10 to 54, or leave it empty.' : undefined}
+          onChangeText={v => { setGoal(v); const n = parseIndex(v); if (n != null || !v.trim()) updateProfile(setState, { goalIndex: n ?? undefined }) }} />
+        {!auto && (
+          <>
+            <ChoiceChips label="Handicap with" options={(Object.keys(HANDICAP_BODIES) as HandicapBody[]).map(value => ({ value, label: HANDICAP_BODIES[value] }))}
+              value={profile.handicapBody} onChange={handicapBody => updateProfile(setState, { handicapBody })} />
+            <TextField label={`${memberPrefix(profile.handicapBody)} number`} value={profile.memberNo ?? ''} autoCapitalize="characters" autoCorrect={false} maxLength={20}
+              onChangeText={memberNo => updateProfile(setState, { memberNo })} />
+          </>
+        )}
+      </Card>
+      {__DEV__ && <TestRounds />}
       <Button variant="secondary" label="Sign out" onPress={() => updateProfile(setState, { signedIn: false })} />
       <Button variant="danger" label="Delete all data on this phone" onPress={() => confirm('Delete every round, competition and friend on this phone?', () => setState(initialState))} />
     </Screen>
+  )
+}
+
+/** Development builds only. Uses the course and tees from the player's latest finished 18-hole round. */
+function TestRounds() {
+  const [state, setState] = useStore()
+  const user = me(state)
+  const count = state.rounds.filter(isTestRound).length
+  const add = () => {
+    const mine = state.rounds.filter(r => r.complete && r.holes.length === 18 && r.playerIds.includes(user.id)).sort((a, b) => b.date.localeCompare(a.date))
+    const course = mine[0] && state.courses.find(c => c.id === mine[0].courseId)
+    if (!course) return notify('Finish an 18-hole round first', 'Test rounds copy its course and tees.')
+    const rounds = makeTestRounds(course, mine[0].teeName, user, mine[mine.length - 1].date)
+    setState(s => ({ ...s, rounds: [...s.rounds, ...rounds] }))
+    notify('10 test rounds added', `${course.name}, scores from 80 to 90. Open Stats to see your estimated handicap.`)
+  }
+  return (
+    <Card style={{ gap: space.md }}>
+      <Text variant="label">Testing (development only)</Text>
+      <Button variant="secondary" label="Add 10 test rounds" onPress={add} />
+      {count > 0 && <Button variant="danger" label={`Remove ${count} test rounds`} onPress={() => setState(s => ({ ...s, rounds: s.rounds.filter(r => !isTestRound(r)) }))} />}
+    </Card>
   )
 }
 

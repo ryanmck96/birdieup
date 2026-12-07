@@ -9,7 +9,7 @@
     "android": "expo start --android",
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
-    "test": "node --experimental-strip-types --test src/scoring.test.ts src/golfApi.test.ts"
+    "test": "node --experimental-strip-types --test src/scoring.test.ts src/golfApi.test.ts src/signup.test.ts src/testRounds.test.ts src/autoHandicap.test.ts"
   },
   "dependencies": {
     "@react-native-async-storage/async-storage": "2.2.0",
@@ -19,6 +19,8 @@
     "expo": "~58.1.1",
     "expo-font": "~58.0.12",
     "expo-image": "~58.0.19",
+    "expo-image-manipulator": "~58.0.16",
+    "expo-image-picker": "~58.0.10",
     "expo-linear-gradient": "~58.0.4",
     "expo-location": "~58.0.24",
     "expo-status-bar": "~58.0.5",

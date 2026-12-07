@@ -1,12 +1,13 @@
 // Splash ("Welcome") and Login, from Figma frames "Splash Screen" and "Login".
 import { useState, type ReactNode } from 'react'
-import { KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native'
+import { KeyboardAvoidingView, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { color, radius, space } from '../theme'
 import { images } from '../assets'
 import { Button, LinkButton, Logo, PhotoCarousel, Text, TextField, Topo, WaveDivider } from '../components'
 import { updateMe, updateProfile, useStore } from '../store'
 import { me } from '../domain'
+import { isEmail } from '../signup'
 import { notify } from './shared'
 import type { ScreenProps } from '../navigation'
 
@@ -23,7 +24,7 @@ function AuthLayout({ children, hero, gap = 22 }: { children: ReactNode; hero?: 
           <View style={s.heroArea}>{hero}</View>
           <View style={s.headline}>
             <View>
-              <Text variant="displayLg" color="textInverse" align="center" style={{ marginBottom: -8 }}>Your game,</Text>
+              <Text variant="displayLg" color="textInverse" align="center">Your game,</Text>
               <Text variant="displayLg" color="textAccent" align="center">levelled up.</Text>
             </View>
             <Text variant="body" color="textInverse" align="center">Track every round, take on your mates, and watch your handicap drop.</Text>
@@ -39,25 +40,32 @@ const SPLASH_PHOTOS = [images.hero1, images.hero2, images.hero3, images.hero4, i
 
 const comingSoon = () => notify('Google sign-in is coming soon', 'It needs the BirdieUp backend. Use email for now.')
 
+/** Height of everything on the splash except the photo cards and the safe areas. */
+const SPLASH_FIXED = 562
+
 export function WelcomeScreen({ navigation }: ScreenProps<'Welcome'>) {
+  const insets = useSafeAreaInsets()
+  const { height } = useWindowDimensions()
+  // Shorter phones get smaller photos (or none) so all three buttons fit without scrolling.
+  const card = Math.min(209, height - insets.top - Math.max(0, insets.bottom - space.xxl) - SPLASH_FIXED)
   return (
-    <AuthLayout hero={<PhotoCarousel photos={SPLASH_PHOTOS} />} gap={space.md}>
+    <AuthLayout hero={card >= 72 && <PhotoCarousel photos={SPLASH_PHOTOS} cardHeight={card} cardWidth={Math.round(card * (175 / 209))} />} gap={space.md}>
       <Button label="Sign in with email" onPress={() => navigation.navigate('Login')} />
       <Button label="Sign in with Google" variant="secondary" icon="google" onPress={comingSoon} />
+      <View style={{ marginVertical: space.xs }}><WaveDivider label="or" /></View>
+      <Button label="Create an account" variant="secondary" onPress={() => navigation.navigate('SignUp')} />
     </AuthLayout>
   )
 }
 
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-
-export function LoginScreen() {
+export function LoginScreen({ navigation }: ScreenProps<'Login'>) {
   const [state, setState] = useStore()
   const [email, setEmail] = useState(state.profile.email ?? '')
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
 
   const signIn = () => {
-    if (!EMAIL_RE.test(email.trim())) return setError('Enter a valid email address.')
+    if (!isEmail(email)) return setError('Enter a valid email address.')
     if (!password) return setError('Enter your password.')
     // No backend yet: accept any password and keep only the email on the device.
     updateProfile(setState, { signedIn: true, email: email.trim() })
@@ -80,6 +88,7 @@ export function LoginScreen() {
       </View>
       <WaveDivider label="or" />
       <Button label="Sign in with Google" variant="secondary" icon="google" onPress={comingSoon} />
+      <LinkButton label="New here? Create an account" tone="text" onPress={() => navigation.navigate('SignUp')} />
     </AuthLayout>
   )
 }

@@ -2,20 +2,22 @@
 import { useState } from 'react'
 import { View } from 'react-native'
 import { color, radius, space } from '../theme'
-import { Button, Card, LinkButton, ListRow, Location, Screen, SegmentedControl, StatRow, Text, TextField, TopBar } from '../components'
-import { updateMe, useStore } from '../store'
+import { Button, Card, ListRow, Location, Screen, SegmentedControl, StatRow, Text, TextField, TopBar } from '../components'
+import { isAutoHandicap } from '../autoHandicap'
+import { useStore } from '../store'
 import { badges, fmtDate, fmtIndex, me, playerStats, rated } from '../domain'
-import { courseHandicap, differential, parTotal, scoreForDifferential } from '../scoring'
+import { courseHandicap, differential, parTotal, roundsCounted, scoreForDifferential } from '../scoring'
 import { DataTable, TAB_BAR_SPACE } from './shared'
 import { CoursePickerField } from './PlayFlow'
 import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs'
 import type { ScreenProps, TabParams } from '../navigation'
 
 export function StatsScreen({ navigation }: BottomTabScreenProps<TabParams, 'Stats'>) {
-  const [state, setState] = useStore()
+  const [state] = useStore()
   const user = me(state)
   const st = playerStats(user.id, state)
   const earned = badges(st)
+  const auto = isAutoHandicap(state.profile)
 
   return (
     <Screen header={<TopBar title="Your stats" />} bottomInset={TAB_BAR_SPACE}>
@@ -30,15 +32,23 @@ export function StatsScreen({ navigation }: BottomTabScreenProps<TabParams, 'Sta
           <Text variant="heading">Handicap index</Text>
           <Text variant="displaySm">{fmtIndex(user.index)}</Text>
         </View>
+        {state.profile.goalIndex != null && (
+          <Text variant="bodySm" color="textSecondary">
+            {user.index <= state.profile.goalIndex
+              ? `You've reached your goal of ${fmtIndex(state.profile.goalIndex)}. Set a new one in your profile.`
+              : `${(user.index - state.profile.goalIndex).toFixed(1)} to go to reach your goal of ${fmtIndex(state.profile.goalIndex)}.`}
+          </Text>
+        )}
         {st.estIndex == null
-          ? <Text variant="bodySm" color="textSecondary">Finish 3 full 18-hole rounds to get an estimated World Handicap System index.</Text>
+          ? (
+            <Text variant="bodySm" color="textSecondary">
+              Finish 3 full 18-hole rounds and {auto ? 'your handicap will update automatically from your scores.' : "we'll estimate your handicap from your scores."}
+            </Text>
+          )
           : (
-            <View style={{ gap: space.sm }}>
-              <Text variant="bodySm" color="textSecondary">
-                From your last {Math.min(20, st.diffs.length)} rounds, your estimated index is <Text variant="label">{fmtIndex(st.estIndex)}</Text>.
-              </Text>
-              {st.estIndex !== user.index && <LinkButton align="flex-start" label="Use this as my handicap" onPress={() => updateMe(setState, { index: st.estIndex! })} />}
-            </View>
+            <Text variant="bodySm" color="textSecondary">
+              {auto ? 'Updates after every full round. It comes' : <>This is your official handicap. Your rounds here suggest <Text variant="label">{fmtIndex(st.estIndex)}</Text>,</>} from the best {roundsCounted(st.diffs.length)} of your last {Math.min(20, st.diffs.length)} rounds.{st.diffs.length < 20 ? ' With 20 rounds, your best 8 count.' : ''}
+            </Text>
           )}
         <Button variant="secondary" label="Handicap calculator" onPress={() => navigation.getParent()?.navigate('Calculator')} />
       </Card>

@@ -2,7 +2,8 @@
 import type { ReactNode } from 'react'
 import { Modal, Pressable, ScrollView, StyleSheet, View, KeyboardAvoidingView, type StyleProp, type ViewStyle } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { color, radius, shadow, size, space, palette } from '../theme'
+import { Image } from 'expo-image'
+import { avatarTint, color, radius, shadow, size, space, palette, type AvatarTint } from '../theme'
 import { Icon, Text } from './primitives'
 import { IconButton, LinkButton } from './controls'
 import type { IconName } from '../assets'
@@ -25,20 +26,20 @@ export const Panel = ({ children, style }: { children: ReactNode; style?: StyleP
 
 export type StatTone = 'light' | 'dark' | 'photo'
 
-export function StatTile({ label, value, tone = 'light' }: { label: string; value: string | number; tone?: StatTone }) {
+export function StatTile({ label, value, tone = 'light', compact }: { label: string; value: string | number; tone?: StatTone; compact?: boolean }) {
   const bg = tone === 'light' ? color.surfaceMuted : tone === 'dark' ? color.glassOnDark : color.glassOnPhoto
   const fg = tone === 'light' ? 'text' : 'textInverse'
   return (
     <View style={[s.tile, { backgroundColor: bg }]} accessible accessibilityLabel={`${label} ${value}`}>
       <Text variant="caption" color={fg} align="center">{label}</Text>
-      <Text variant="displaySm" color={fg} align="center">{value}</Text>
+      <Text variant={compact ? 'displayXxs' : 'displaySm'} color={fg} align="center">{value}</Text>
     </View>
   )
 }
 
-export const StatRow = ({ stats, tone }: { stats: { label: string; value: string | number }[]; tone?: StatTone }) => (
+export const StatRow = ({ stats, tone, compact }: { stats: { label: string; value: string | number }[]; tone?: StatTone; compact?: boolean }) => (
   <View style={{ flexDirection: 'row', gap: space.sm }}>
-    {stats.map(st => <StatTile key={st.label} {...st} tone={tone} />)}
+    {stats.map(st => <StatTile key={st.label} {...st} tone={tone} compact={compact} />)}
   </View>
 )
 
@@ -47,11 +48,15 @@ export const StatRow = ({ stats, tone }: { stats: { label: string; value: string
 export const initials = (name: string) =>
   name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]!.toUpperCase()).join('') || '?'
 
-export function Avatar({ name, size: sz = 'md', tone = 'primary' }: { name: string; size?: 'sm' | 'md'; tone?: 'primary' | 'info' }) {
+/** Photo if there is one, otherwise initials on the player's colour. `tone` is the fallback colour. */
+export function Avatar({ name, photo, tint, size: sz = 'md', tone = 'primary' }: {
+  name: string; photo?: string; tint?: AvatarTint; size?: 'sm' | 'md' | 'lg'; tone?: 'primary' | 'info'
+}) {
   const d = size.avatar[sz]
+  if (photo) return <Image source={photo} contentFit="cover" style={{ width: d, height: d, borderRadius: d / 2, backgroundColor: color.surfaceMuted }} accessibilityLabel={name} />
   return (
-    <View style={{ width: d, height: d, borderRadius: d / 2, backgroundColor: tone === 'info' ? color.info : color.primary, alignItems: 'center', justifyContent: 'center' }}>
-      <Text variant={sz === 'md' ? 'labelMedium' : 'micro'} color="onPrimary" style={sz === 'sm' ? { fontSize: 8.4 } : undefined}>{initials(name)}</Text>
+    <View style={{ width: d, height: d, borderRadius: d / 2, backgroundColor: tint ? avatarTint[tint] : tone === 'info' ? color.info : color.primary, alignItems: 'center', justifyContent: 'center' }}>
+      <Text variant={sz === 'lg' ? 'displayMd' : sz === 'md' ? 'labelMedium' : 'micro'} color="onPrimary" style={sz === 'sm' ? { fontSize: 8.4 } : undefined}>{initials(name)}</Text>
     </View>
   )
 }

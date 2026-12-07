@@ -6,6 +6,7 @@ import { TabBar, type TabItem } from './components'
 import { useStore } from './store'
 import { PlayFlowProvider, usePlayFlow } from './screens/PlayFlow'
 import { WelcomeScreen, LoginScreen } from './screens/AuthScreens'
+import { SignUpScreen } from './screens/SignUpScreen'
 import { HomeScreen } from './screens/HomeScreen'
 import { StatsScreen, CalculatorScreen } from './screens/StatsScreens'
 import { FriendsScreen, FriendScreen } from './screens/FriendsScreens'
@@ -18,6 +19,7 @@ export type TabParams = { Home: undefined; Stats: undefined; Friends: undefined;
 export type RootParams = {
   Welcome: undefined
   Login: undefined
+  SignUp: undefined
   Tabs: NavigatorScreenParams<TabParams>
   Round: { id: string }
   RoundDetail: { id: string }
@@ -76,6 +78,7 @@ export function RootNavigator() {
             <>
               <Stack.Screen name="Welcome" component={WelcomeScreen} />
               <Stack.Screen name="Login" component={LoginScreen} options={{ animation: 'fade' }} />
+              <Stack.Screen name="SignUp" component={SignUpScreen} options={{ gestureEnabled: false }} />
             </>
           ) : (
             <>

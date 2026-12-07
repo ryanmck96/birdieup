@@ -1,6 +1,6 @@
 // Interactive controls: Button, TextField, SegmentedControl, Stepper, Radio.
-import { useState, type ReactNode } from 'react'
-import { Pressable, ScrollView, StyleSheet, TextInput, View, type StyleProp, type TextInputProps, type ViewStyle } from 'react-native'
+import { useState, type ReactNode, type Ref } from 'react'
+import { Pressable, ScrollView, StyleSheet, TextInput, View, type StyleProp, type TextInputInstance, type TextInputProps, type ViewStyle } from 'react-native'
 import { color, radius, shadow, size, space, textVariants } from '../theme'
 import { Icon, Text } from './primitives'
 import type { IconName } from '../assets'
@@ -77,16 +77,22 @@ export interface TextFieldProps extends TextInputProps {
   /** Element on the right edge (e.g. an edit icon). */
   trailing?: ReactNode
   containerStyle?: StyleProp<ViewStyle>
+  /** Quiet help under the field; replaced by `error` when there is one. */
+  hint?: string
+  error?: string
+  ref?: Ref<TextInputInstance>
 }
 
-export function TextField({ label, icon, trailing, secureTextEntry, containerStyle, style, ...rest }: TextFieldProps) {
+export function TextField({ label, icon, trailing, secureTextEntry, containerStyle, hint, error, style, ref, ...rest }: TextFieldProps) {
   const [hidden, setHidden] = useState(!!secureTextEntry)
   return (
     <View style={[{ gap: space.md, minWidth: 0 }, containerStyle]}>
       {label && <Text variant="label">{label}</Text>}
-      <View style={s.field}>
+      <View style={[s.field, rest.editable === false && s.fieldLocked, !!error && { borderColor: color.danger }]}>
         {icon && <Icon name={icon} size={size.icon.sm} />}
         <TextInput
+          ref={ref}
+          accessibilityLabel={label}
           placeholderTextColor={color.textPlaceholder}
           secureTextEntry={hidden}
           style={[textVariants.body, s.input, style]}
@@ -97,6 +103,9 @@ export function TextField({ label, icon, trailing, secureTextEntry, containerSty
         )}
         {trailing}
       </View>
+      {error
+        ? <Text variant="caption" color="danger" accessibilityLiveRegion="polite">{error}</Text>
+        : hint && <Text variant="caption" color="textSecondary">{hint}</Text>}
     </View>
   )
 }
@@ -145,6 +154,30 @@ export function SegmentedControl<V extends string | number>({ options, value, on
       {scrollable
         ? <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.track} contentContainerStyle={{ padding: space.xxs }}>{items}</ScrollView>
         : <View accessibilityRole="radiogroup" style={[s.track, { flexDirection: 'row', padding: space.xxs }]}>{items}</View>}
+    </View>
+  )
+}
+
+// ---------- ChoiceChips ----------
+
+/** Wrapping single-choice pills, for longer option lists than a SegmentedControl can hold. Tap the chosen one to clear it. */
+export function ChoiceChips<V extends string>({ options, value, onChange, label }: {
+  options: { value: V; label: string }[]; value?: V; onChange: (v: V | undefined) => void; label?: string
+}) {
+  return (
+    <View style={{ gap: space.md }}>
+      {label && <Text variant="label">{label}</Text>}
+      <View accessibilityRole="radiogroup" accessibilityLabel={label} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
+        {options.map(o => {
+          const on = o.value === value
+          return (
+            <Pressable key={o.value} accessibilityRole="radio" accessibilityState={{ checked: on }} onPress={() => onChange(on ? undefined : o.value)}
+              style={({ pressed }) => [s.chip, on && s.chipOn, pressed && s.pressed]}>
+              <Text variant="labelMedium" color={on ? 'onPrimary' : 'text'}>{o.label}</Text>
+            </Pressable>
+          )
+        })}
+      </View>
     </View>
   )
 }
@@ -202,11 +235,17 @@ const s = StyleSheet.create({
     height: size.control, borderRadius: radius.pill, backgroundColor: color.surface, borderWidth: 1, borderColor: color.border,
     boxShadow: shadow.button, paddingHorizontal: space.lg, flexDirection: 'row', alignItems: 'center', gap: space.sm,
   },
+  fieldLocked: { backgroundColor: color.surfaceMuted, borderColor: 'transparent', boxShadow: 'none' },
   // minWidth 0 lets the input shrink inside a row (web inputs otherwise keep a ~20ch intrinsic width)
   input: { flex: 1, minWidth: 0, width: '100%', color: color.text, paddingVertical: 0, height: '100%' },
   track: { backgroundColor: color.surfaceMuted, borderRadius: radius.pill, flexGrow: 0 },
   segment: { paddingVertical: space.md, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
   segmentOn: { backgroundColor: color.surface },
+  chip: {
+    minHeight: size.choiceTile, paddingHorizontal: space.lg, borderRadius: radius.pill, justifyContent: 'center',
+    backgroundColor: color.surface, borderWidth: 1, borderColor: color.border,
+  },
+  chipOn: { backgroundColor: color.primary, borderColor: color.primary },
   stepBtn: { borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: color.surfaceMuted },
   stepBtnPrimary: { backgroundColor: color.primary },
   checkbox: {

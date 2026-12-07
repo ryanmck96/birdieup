@@ -62,7 +62,8 @@ export function PlayFlowProvider({ children }: { children: ReactNode }) {
     const c = fresh ?? state.courses.find(x => x.id === id)
     if (!c) return
     setCourseId(id)
-    setTeeName(c.tees.find(t => t.name === 'Blue')?.name ?? c.tees[0].name)
+    const named = (n?: string) => c.tees.find(t => n && t.name.toLowerCase() === n.toLowerCase())?.name
+    setTeeName(named(state.profile.usualTee) ?? named('Blue') ?? c.tees[0].name)
     setStartHole(0)
     setStep('setup')
   }
@@ -219,8 +220,22 @@ function SelectCourseSheet({ visible, onClose, onPick, onAddCourse }: { visible:
 
   // Details are fetched once on pick and saved to the phone, so the course never costs another request.
   const pick = async (item: Item) => {
-    if (item.savedId) return onPick(item.savedId)
-    if (!item.hit || opening) return
+    if (opening) return
+    if (item.savedId) {
+      const old = state.courses.find(c => c.id === item.savedId)
+      // Courses saved before hole yardages existed are topped up once. The round can start without them.
+      if (!old || !golfApiEnabled || !old.id.startsWith(apiCourseId('')) || old.tees.some(t => t.holeYards)) return onPick(item.savedId)
+      setOpening(item.key)
+      try {
+        const fresh = await fetchCourse(old.id.slice(apiCourseId('').length))
+        const topped = { ...old, tees: old.tees.map(t => ({ ...t, holeYards: fresh.tees.find(f => f.name === t.name)?.holeYards ?? [] })) }
+        setState(s => ({ ...s, courses: s.courses.map(c => (c.id === topped.id ? topped : c)) }))
+      } catch { /* offline or out of requests: yards show as a dash */ } finally {
+        setOpening(null)
+      }
+      return onPick(item.savedId)
+    }
+    if (!item.hit) return
     setOpening(item.key)
     try {
       const course = await fetchCourse(item.hit.apiId)

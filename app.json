@@ -31,6 +31,14 @@
       "expo-image",
       "expo-font",
       [
+        "expo-image-picker",
+        {
+          "photosPermission": "BirdieUp uses your photos so you can choose a profile picture.",
+          "cameraPermission": "BirdieUp uses your camera so you can take a profile picture.",
+          "microphonePermission": false
+        }
+      ],
+      [
         "expo-location",
         {
           "locationWhenInUsePermission": "BirdieUp uses your location to show golf courses near you."

@@ -26,7 +26,7 @@ test('18-hole course maps par, SI, coordinates and only rated tees', async () =>
   assert.equal(c.lat, 36.5696)
   assert.deepEqual(c.par, PAR)
   assert.deepEqual(c.si, SI)
-  assert.deepEqual(c.tees, [{ name: 'Blue', rating: 74.9, slope: 144, yards: 7200 }])
+  assert.deepEqual(c.tees, [{ name: 'Blue', rating: 74.9, slope: 144, yards: 7200, holeYards: Array(18).fill(400) }])
 })
 
 test('9-hole course with odd stroke indexes becomes 18 holes with a full 1–18 order', async () => {
@@ -40,7 +40,7 @@ test('9-hole course with odd stroke indexes becomes 18 holes with a full 1–18 
   assert.equal(c.par.length, 18)
   assert.deepEqual([...c.si].sort((a, b) => a - b), Array.from({ length: 18 }, (_, i) => i + 1))
   assert.equal(c.si[1], 1); assert.equal(c.si[10], 2)
-  assert.deepEqual(c.tees[0], { name: 'White', rating: 54, slope: 90, yards: 1800 })
+  assert.deepEqual(c.tees[0], { name: 'White', rating: 54, slope: 90, yards: 1800, holeYards: Array(18).fill(400) })
 })
 
 test('course with no rated tees is refused', async () => {

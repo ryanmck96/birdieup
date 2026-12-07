@@ -7,7 +7,7 @@ import {
   Avatar, Button, Card, Checkbox, ListRow, Location, Screen, SegmentedControl, StatRow, Tag, Text, TextField, TopBar,
 } from '../components'
 import { addPlayer, today, uid, useStore, type Tournament } from '../store'
-import { POSITION_POINTS, eventLeaderboard, fmtDate, fmtIndex, fmtLabel, me, monthKey, monthlyLeaderboard, toParStr } from '../domain'
+import { POSITION_POINTS, eventLeaderboard, fmtDate, fmtIndex, fmtLabel, me, orNR, monthKey, monthlyLeaderboard, toParStr } from '../domain'
 import type { Format } from '../scoring'
 import { CoursePickerField, usePlayFlow } from './PlayFlow'
 import { DataTable, TAB_BAR_SPACE, notify } from './shared'
@@ -61,7 +61,7 @@ export function RewardsScreen({ navigation }: BottomTabScreenProps<TabParams, 'R
               { key: 'pos', title: '#', flex: 0.5, render: (_, i) => MEDALS[i] ?? i + 1 },
               { key: 'name', title: 'Player', flex: 2.6, render: r => (
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
-                  <Avatar name={r.player.name} size="sm" tone={r.player.id === user.id ? 'info' : 'primary'} />
+                  <Avatar name={r.player.name} photo={r.player.photo} tint={r.player.tint} size="sm" tone={r.player.id === user.id ? 'info' : 'primary'} />
                   <Text variant="labelMedium" numberOfLines={1} style={{ flexShrink: 1 }}>{r.player.name}</Text>
                 </View>
               ) },
@@ -103,7 +103,7 @@ export function TournamentScreen({ route, navigation }: ScreenProps<'Tournament'
 
   const share = () => {
     const lines = [['Pos', 'Player', 'Gross', 'Net', 'Net to par', 'Points', 'Status'].join(',')]
-    board.forEach((r, i) => lines.push([i + 1, `"${r.player.name}"`, r.gross, r.net, r.toPar, r.points, r.provisional ? 'provisional' : 'verified'].join(',')))
+    board.forEach((r, i) => lines.push([i + 1, `"${r.player.name}"`, orNR(r.gross, r.pickedUp), orNR(r.net, r.pickedUp), orNR(r.toPar, r.pickedUp), r.points, r.provisional ? 'provisional' : 'verified'].join(',')))
     Share.share({ title: `${t.name} leaderboard`, message: lines.join('\n') }).catch(() => notify('Sharing is not available here'))
   }
 
@@ -122,8 +122,8 @@ export function TournamentScreen({ route, navigation }: ScreenProps<'Tournament'
           </View>
         ) },
         { key: 'thru', title: 'Thru', align: 'center', flex: 0.7, render: r => r.thru || '–' },
-        { key: 'score', title: stable ? 'Pts' : 'Net', align: 'center', flex: 0.7, render: r => <Text variant="label">{r.thru ? (stable ? r.points : toParStr(r.toPar)) : '–'}</Text> },
-        { key: 'gross', title: 'Gross', align: 'right', flex: 0.8, render: r => (r.thru ? r.gross : '–') },
+        { key: 'score', title: stable ? 'Pts' : 'Net', align: 'center', flex: 0.7, render: r => <Text variant="label">{r.thru ? (stable ? r.points : orNR(toParStr(r.toPar), r.pickedUp)) : '–'}</Text> },
+        { key: 'gross', title: 'Gross', align: 'right', flex: 0.8, render: r => (r.thru ? orNR(r.gross, r.pickedUp) : '–') },
       ]} />
       <View style={{ flexDirection: 'row', gap: space.sm }}>
         <Button label="Start a round" style={{ flex: 2 }} onPress={() => openPlay({ tournamentId: t.id })} />

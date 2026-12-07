@@ -81,6 +81,7 @@ export async function fetchCourse(apiId: string): Promise<CourseRecord> {
       rating: nine ? round1(t.course_rating! * 2) : t.course_rating!,
       slope: t.slope_rating!,
       yards: t.total_yards ? (nine ? t.total_yards * 2 : t.total_yards) : undefined,
+      holeYards: (nine ? [...t.holes!, ...t.holes!] : t.holes!.slice(0, 18)).map(h => h.yardage ?? 0),
     }))
 
   const loc = c.location ?? {}

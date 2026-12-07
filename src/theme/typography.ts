@@ -29,6 +29,9 @@ export const textVariants = {
   displayXl: { fontFamily: fontFamily.display, fontSize: 52, lineHeight: 54, textTransform: 'uppercase' },
   displayLg: { fontFamily: fontFamily.display, fontSize: 48, lineHeight: 48, textTransform: 'uppercase' },
   displayMd: { fontFamily: fontFamily.display, fontSize: 32, lineHeight: 34, textTransform: 'uppercase' },
+  displayHole: { fontFamily: fontFamily.display, fontSize: 40, lineHeight: 42, textTransform: 'uppercase' },
+  displayXs: { fontFamily: fontFamily.display, fontSize: 20, lineHeight: 22, textTransform: 'uppercase' }, // score tiles
+  displayXxs: { fontFamily: fontFamily.display, fontSize: 16, lineHeight: 18, textTransform: 'uppercase' }, // putts, hole stats
   displaySm: { fontFamily: fontFamily.display, fontSize: 24, lineHeight: 26, textTransform: 'uppercase' },
 
   title: { fontFamily: fontFamily.bold, fontSize: 18, lineHeight: 22 }, // sheet titles, section headers

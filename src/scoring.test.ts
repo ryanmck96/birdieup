@@ -4,6 +4,7 @@ import {
   courseHandicap, shotsOnHole, stablefordPoints, playerResult, countbackKey,
   compareKeys, handicapIndex, scoreForDifferential, playingHandicap, strokeAllocation, holeOrder, type Course,
 } from './scoring.ts'
+import { entryProblem, penaltyStrokes, setPenalty } from './penalties.ts'
 
 const course: Course = {
   id: 'c', name: 'Test', tee: 'White', rating: 72, slope: 113,
@@ -70,4 +71,27 @@ test('9-hole round uses half handicap and ranks stroke index within the nine', (
 
 test('holeOrder wraps from a starting hole', () => {
   assert.deepEqual(holeOrder(9, 15), [15, 16, 17, 0, 1, 2, 3, 4, 5])
+})
+
+test('a pick-up finishes the hole, scores 0 points and counts as net double bogey for handicap', () => {
+  const scores = Array(18).fill(5); scores[3] = null
+  const pickups = Array(18).fill(false); pickups[3] = true
+  const r = playerResult(scores, 18, course, undefined, pickups)
+  assert.equal(r.thru, 18)
+  assert.equal(r.pickedUp, 1)
+  assert.equal(r.points, 34)
+  assert.equal(r.gross, 85)
+  assert.equal(r.handicapGross, 92) // 85 + par 4 + 2 + 1 shot
+  assert.equal(playerResult(scores, 18, course).thru, 17) // unscored, not picked up
+})
+
+test('penalties: strokes, removal and impossible entries', () => {
+  assert.equal(penaltyStrokes({ water: 2, wrongBall: 1 }), 4)
+  assert.equal(penaltyStrokes(undefined), 0)
+  assert.deepEqual(setPenalty({ water: 1 }, 'water', 0), {})
+  assert.equal(entryProblem(1, 0), null)
+  assert.equal(entryProblem(4, 2, { water: 1 }), null)
+  assert.match(entryProblem(3, 3)!, /3 putts can’t fit/)
+  assert.match(entryProblem(4, 2, { water: 2 })!, /2 putts and 2 penalty strokes/)
+  assert.equal(entryProblem(null, 5), null)
 })

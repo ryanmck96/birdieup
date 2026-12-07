@@ -2,6 +2,7 @@
 
 export const icons = {
   back: require('../assets/figma/back.svg'),
+  caretRight: require('../assets/figma/caret-right.svg'),
   chevron: require('../assets/figma/chevron.svg'),
   clock: require('../assets/figma/clock.svg'),
   close: require('../assets/figma/close.svg'),
@@ -23,6 +24,12 @@ export const icons = {
   tabPlay: require('../assets/figma/tab-play.svg'),
   tabFriends: require('../assets/figma/tab-friends.svg'),
   tabRewards: require('../assets/figma/tab-rewards.svg'),
+  penaltyWater: require('../assets/figma/penalty-water.svg'),
+  penaltyOb: require('../assets/figma/penalty-ob.svg'),
+  penaltyLost: require('../assets/figma/penalty-lost.svg'),
+  // Not in Figma: from Phosphor (MIT), the same duotone set as the penalty icons above
+  penaltyUnplayable: require('../assets/figma/penalty-cactus.svg'),
+  penaltyOther: require('../assets/figma/penalty-gavel.svg'),
   flagUae: require('../assets/figma/flag-uae.svg'),
 } as const
 
