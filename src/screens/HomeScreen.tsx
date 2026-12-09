@@ -1,9 +1,9 @@
 // Home: brand header with handicap card and tier strip (collapses on scroll), quick actions, the latest activity,
 // refer a friend, this month's rewards and the quickest ways to earn tier XP.
-import { useState } from 'react'
-import { LayoutAnimation, ScrollView, Share, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native'
+import { useRef, useState } from 'react'
+import { Animated, Share, View, type ScrollViewInstance, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native'
 import { color, space, size } from '../theme'
-import { AppHeader, Button, EmptyState, LinkButton, PromoCard, QuickActions, SectionHeader, Text, TierStrip, type QuickAction } from '../components'
+import { AppHeader, Button, EmptyState, FadeIn, LinkButton, PromoCard, QuickActions, SectionHeader, Text, TierStrip, type QuickAction } from '../components'
 import { today, useStore } from '../store'
 import { courseById, fmtIndex, me, monthKey, monthlyLeaderboard, playedRounds, playerStats, playerTier } from '../domain'
 import { tierTips } from '../tiers'
@@ -24,7 +24,9 @@ const INVITE = "I'm tracking my golf on BirdieUp. Join me so we can compare roun
 export function HomeScreen({ navigation }: BottomTabScreenProps<TabParams, 'Home'>) {
   const [state] = useStore()
   const { openPlay } = usePlayFlow()
-  const [collapsed, setCollapsed] = useState(false)
+  const scrollY = useRef(new Animated.Value(0)).current
+  const scroller = useRef<ScrollViewInstance>(null)
+  const [header, setHeader] = useState({ height: 0, range: 0 })
   const user = me(state)
   const stats = playerStats(user.id, state)
   const tier = playerTier(user.id, state)
@@ -55,18 +57,58 @@ export function HomeScreen({ navigation }: BottomTabScreenProps<TabParams, 'Home
     catch { notify('Sharing is not available here', INVITE) }
   }
 
-  const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-    const next = e.nativeEvent.contentOffset.y > 60
-    if (next !== collapsed) {
-      LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut)
-      setCollapsed(next)
-    }
+  const onScroll = Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], { useNativeDriver: true })
+  // Never leave the header half collapsed: when the scroll comes to rest inside the collapse range, finish the move.
+  const settle = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const y = e.nativeEvent.contentOffset.y
+    const { range } = header
+    if (range && y > 0 && y < range) scroller.current?.scrollTo({ y: y < range / 2 ? 0 : range, animated: true })
   }
+  let section = 0
 
   return (
     <View style={{ flex: 1, backgroundColor: color.bg }}>
+      <Animated.ScrollView ref={scroller} onScroll={onScroll} scrollEventThrottle={16}
+        onScrollEndDrag={e => { if (!e.nativeEvent.velocity?.y) settle(e) }} onMomentumScrollEnd={settle}
+        scrollIndicatorInsets={{ top: header.height }}
+        contentContainerStyle={{ paddingHorizontal: size.screenGutter, paddingTop: header.height + space.xxl, paddingBottom: TAB_BAR_SPACE, gap: space.xxl }}>
+        {live && (
+          <Button label={`Resume round · ${courseById(state, live.courseId)?.name ?? ''}`} onPress={() => root?.navigate('Round', { id: live.id })} />
+        )}
+
+        <FadeIn index={section++}><QuickActions actions={actions} /></FadeIn>
+
+        <FadeIn index={section++} style={{ gap: space.lg }}>
+          <SectionHeader title="Activity Feed" />
+          {feed.length === 0
+            ? <EmptyState title="No rounds yet" body="Log your first round and it'll show up here for your mates to see."
+                action={<Button label="Play a round" inline onPress={() => openPlay()} style={{ marginTop: space.md }} />} />
+            : feed.slice(0, FEED_PREVIEW).map((e, i) => <FeedItem key={feedKey(e)} entry={e} photo={i === 0} />)}
+          {feed.length > FEED_PREVIEW && <Button variant="secondary" label={`View all ${feed.length}`} onPress={() => root?.navigate('Activity')} />}
+        </FadeIn>
+
+        <FadeIn index={section++}>
+          <PromoCard dark eyebrow="Refer a friend" title="Golf is better with your mates"
+            body="Invite friends to compare rounds, settle head to heads and climb the leaderboard together."
+            action={<Button variant="secondary" label="Invite a friend" onPress={invite} />} />
+        </FadeIn>
+
+        <FadeIn index={section++}>
+          <PromoCard eyebrow={`${monthName} rewards · ${daysLeft} day${daysLeft === 1 ? '' : 's'} left`}
+            title={myRow >= 0 ? `You're ${ordinal(myRow + 1)} with ${board[myRow].points} points` : 'Get on this month’s leaderboard'}
+            body={myRow >= 0 ? 'The top 3 win when the month closes.' : 'Play verified competition rounds to earn points. The top 3 win when the month closes.'}
+            action={<LinkButton label="See the leaderboard" chevron align="flex-start" onPress={() => navigation.navigate('Rewards')} />} />
+        </FadeIn>
+
+        <FadeIn index={section++} style={{ gap: space.lg }}>
+          <SectionHeader title="Ways to increase your tier" actionLabel="Your tier" onAction={() => root?.navigate('Tier')} />
+          <TipList tips={tips} />
+          <Text variant="caption" color="textSecondary">You are {tier.tier.name} with {tier.xp} XP from the last 3 months.</Text>
+        </FadeIn>
+      </Animated.ScrollView>
       <AppHeader
-        collapsed={collapsed}
+        scrollY={scrollY}
+        onMeasure={setHeader}
         photo={user.photo}
         onProfile={() => root?.navigate('Profile')}
         handicap={{
@@ -79,38 +121,6 @@ export function HomeScreen({ navigation }: BottomTabScreenProps<TabParams, 'Home
         }}
         footer={<TierStrip status={tier} onPress={() => root?.navigate('Tier')} />}
       />
-      <ScrollView onScroll={onScroll} scrollEventThrottle={32}
-        contentContainerStyle={{ paddingHorizontal: size.screenGutter, paddingTop: space.xxl, paddingBottom: TAB_BAR_SPACE, gap: space.xxl }}>
-        {live && (
-          <Button label={`Resume round · ${courseById(state, live.courseId)?.name ?? ''}`} onPress={() => root?.navigate('Round', { id: live.id })} />
-        )}
-
-        <QuickActions actions={actions} />
-
-        <View style={{ gap: space.lg }}>
-          <SectionHeader title="Activity Feed" />
-          {feed.length === 0
-            ? <EmptyState title="No rounds yet" body="Log your first round and it'll show up here for your mates to see."
-                action={<Button label="Play a round" inline onPress={() => openPlay()} style={{ marginTop: space.md }} />} />
-            : feed.slice(0, FEED_PREVIEW).map((e, i) => <FeedItem key={feedKey(e)} entry={e} photo={i === 0} />)}
-          {feed.length > FEED_PREVIEW && <Button variant="secondary" label={`View all ${feed.length}`} onPress={() => root?.navigate('Activity')} />}
-        </View>
-
-        <PromoCard dark eyebrow="Refer a friend" title="Golf is better with your mates"
-          body="Invite friends to compare rounds, settle head to heads and climb the leaderboard together."
-          action={<Button variant="secondary" label="Invite a friend" onPress={invite} />} />
-
-        <PromoCard eyebrow={`${monthName} rewards · ${daysLeft} day${daysLeft === 1 ? '' : 's'} left`}
-          title={myRow >= 0 ? `You're ${ordinal(myRow + 1)} with ${board[myRow].points} points` : 'Get on this month’s leaderboard'}
-          body={myRow >= 0 ? 'The top 3 win when the month closes.' : 'Play verified competition rounds to earn points. The top 3 win when the month closes.'}
-          action={<LinkButton label="See the leaderboard" chevron align="flex-start" onPress={() => navigation.navigate('Rewards')} />} />
-
-        <View style={{ gap: space.lg }}>
-          <SectionHeader title="Ways to increase your tier" actionLabel="Your tier" onAction={() => root?.navigate('Tier')} />
-          <TipList tips={tips} />
-          <Text variant="caption" color="textSecondary">You are {tier.tier.name} with {tier.xp} XP from the last 3 months.</Text>
-        </View>
-      </ScrollView>
     </View>
   )
 }

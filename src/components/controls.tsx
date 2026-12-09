@@ -3,6 +3,7 @@ import { useState, type ReactNode, type Ref } from 'react'
 import { Pressable, ScrollView, StyleSheet, TextInput, View, type StyleProp, type TextInputInstance, type TextInputProps, type ViewStyle } from 'react-native'
 import { color, radius, shadow, size, space, textVariants } from '../theme'
 import { Icon, Text } from './primitives'
+import { PressScale } from './motion'
 import type { IconName } from '../assets'
 
 // ---------- Button ----------
@@ -24,17 +25,17 @@ export interface ButtonProps {
 export function Button({ label, onPress, variant = 'primary', icon, disabled, inline, style, accessibilityLabel }: ButtonProps) {
   const v = buttonVariants[variant]
   return (
-    <Pressable
+    <PressScale
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
-      style={({ pressed }) => [s.button, v.container, !inline && s.block, pressed && s.pressed, disabled && s.disabled, style]}
+      style={[s.button, v.container, !inline && s.block, disabled && s.disabled, style]}
     >
       {icon && <Icon name={icon} size={size.icon.sm} />}
       <Text variant="heading" style={{ color: v.text }}>{label}</Text>
-    </Pressable>
+    </PressScale>
   )
 }
 

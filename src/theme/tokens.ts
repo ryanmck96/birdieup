@@ -127,3 +127,13 @@ export const tierColor = {
   eagle: '#c99a2e',
   albatross: '#7b5cd6',
 } as const
+
+/** Motion: durations in ms, the press-down scale and the gap between staggered entrances. Keep it subtle. */
+export const motion = {
+  fast: 140,
+  base: 240,
+  slow: 420,
+  pressScale: 0.97,
+  stagger: 60,
+  rise: 10,
+} as const

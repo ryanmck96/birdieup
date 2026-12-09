@@ -1,9 +1,10 @@
 // Home building blocks: the quick action carousel and the promo cards (refer a friend, rewards).
 import type { ReactNode } from 'react'
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native'
+import { ScrollView, StyleSheet, View } from 'react-native'
 import { color, radius, shadow, size, space } from '../theme'
 import type { IconName } from '../assets'
 import { Icon, Text } from './primitives'
+import { PressScale } from './motion'
 
 export interface QuickAction { key: string; title: string; detail: string; icon: IconName; onPress: () => void; featured?: boolean }
 
@@ -15,8 +16,8 @@ export function QuickActions({ actions }: { actions: QuickAction[] }) {
     <ScrollView horizontal showsHorizontalScrollIndicator={false} decelerationRate="fast" snapToInterval={CARD_WIDTH + space.md}
       style={{ marginHorizontal: -size.screenGutter }} contentContainerStyle={{ paddingHorizontal: size.screenGutter, gap: space.md, paddingBottom: space.lg }}>
       {actions.map(a => (
-        <Pressable key={a.key} onPress={a.onPress} accessibilityRole="button" accessibilityLabel={`${a.title}. ${a.detail}`}
-          style={({ pressed }) => [s.tile, a.featured && s.tileFeatured, pressed && { opacity: 0.85 }]}>
+        <PressScale key={a.key} onPress={a.onPress} accessibilityRole="button" accessibilityLabel={`${a.title}. ${a.detail}`}
+          scaleTo={0.95} style={[s.tile, a.featured && s.tileFeatured]}>
           <View style={[s.iconWrap, a.featured && { backgroundColor: color.glassOnDark }]}>
             <Icon name={a.icon} size={size.icon.sm} tint={a.featured ? color.accent : color.text} />
           </View>
@@ -24,7 +25,7 @@ export function QuickActions({ actions }: { actions: QuickAction[] }) {
             <Text variant="label" color={a.featured ? 'textInverse' : 'text'}>{a.title}</Text>
             <Text variant="captionRegular" color={a.featured ? 'textInverse' : 'textSecondary'} style={a.featured && { opacity: 0.7 }} numberOfLines={2}>{a.detail}</Text>
           </View>
-        </Pressable>
+        </PressScale>
       ))}
     </ScrollView>
   )
@@ -46,7 +47,7 @@ export function PromoCard({ eyebrow, title, body, action, dark, onPress }: {
   )
   const style = [s.promo, dark && s.promoDark]
   return onPress
-    ? <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => [...style, pressed && { opacity: 0.85 }]}>{content}</Pressable>
+    ? <PressScale onPress={onPress} accessibilityRole="button" scaleTo={0.985} style={style}>{content}</PressScale>
     : <View style={style}>{content}</View>
 }
 

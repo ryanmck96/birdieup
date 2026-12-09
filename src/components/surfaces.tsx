@@ -6,6 +6,7 @@ import { Image } from 'expo-image'
 import { avatarTint, color, radius, shadow, size, space, palette, type AvatarTint } from '../theme'
 import { Icon, Text } from './primitives'
 import { IconButton, LinkButton } from './controls'
+import { PressScale } from './motion'
 import type { IconName } from '../assets'
 
 // ---------- Card / Panel ----------
@@ -13,7 +14,7 @@ import type { IconName } from '../assets'
 export function Card({ children, onPress, style, padded = true }: { children: ReactNode; onPress?: () => void; style?: StyleProp<ViewStyle>; padded?: boolean }) {
   const st = [s.card, padded && { padding: space.lg }, style]
   return onPress
-    ? <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [...st, pressed && { opacity: 0.85 }]}>{children}</Pressable>
+    ? <PressScale accessibilityRole="button" onPress={onPress} scaleTo={0.985} style={st}>{children}</PressScale>
     : <View style={st}>{children}</View>
 }
 

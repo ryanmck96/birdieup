@@ -1,14 +1,15 @@
 // Brand-level components built from the primitives: app header, handicap card, tab bar, feed card.
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { AccessibilityInfo, Animated, Easing, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native'
+import { AccessibilityInfo, Animated, Easing, Pressable, StyleSheet, View, type LayoutChangeEvent, type StyleProp, type ViewStyle } from 'react-native'
 import { Image, type ImageProps } from 'expo-image'
 import { LinearGradient } from 'expo-linear-gradient'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { color, radius, shadow, size, space, tee as teeColors, type AvatarTint } from '../theme'
+import { color, motion, radius, shadow, size, space, tee as teeColors, type AvatarTint } from '../theme'
 import { images, type IconName } from '../assets'
 import { Dot, Icon, Location, Text } from './primitives'
 import { IconButton } from './controls'
 import { Avatar, Panel, StatRow } from './surfaces'
+import { Pop, PressScale } from './motion'
 
 // ---------- Logo & topo texture ----------
 
@@ -46,39 +47,69 @@ export interface HandicapSummary {
   avg: number | string
 }
 
-/** `footer` sits under the handicap card (Home's tier strip) and hides while the header is collapsed. */
-export function AppHeader({ onProfile, photo, handicap, collapsed, footer }: { onProfile: () => void; photo?: string; handicap: HandicapSummary; collapsed?: boolean; footer?: ReactNode }) {
+export interface HeaderMeasure { height: number; range: number }
+
+/**
+ * Home's brand header. It floats over the scroll view and follows the scroll position on the native driver:
+ * the whole header slides up by the scroll distance (up to `range`) while the logo bar is pushed back down so it
+ * stays put. The full handicap card and `footer` fade out as they go, and a compact handicap row fades in at the
+ * bottom edge. Nothing re-lays out while scrolling, so there is no feedback loop and no jump.
+ * `onMeasure` reports the full height (pad the scroll content by it) and the collapse distance.
+ */
+export function AppHeader({ onProfile, photo, handicap, footer, scrollY, onMeasure }: {
+  onProfile: () => void; photo?: string; handicap: HandicapSummary; footer?: ReactNode
+  scrollY: Animated.Value; onMeasure?: (m: HeaderMeasure) => void
+}) {
   const insets = useSafeAreaInsets()
+  const [m, setM] = useState({ total: 0, bar: 0, compact: 0 })
+  const range = Math.max(1, m.total - m.bar - m.compact - 2 * space.lg)
+
+  useEffect(() => { if (m.total) onMeasure?.({ height: m.total, range }) }, [m.total, range])
+
+  const shift = scrollY.interpolate({ inputRange: [0, range], outputRange: [0, range], extrapolate: 'clamp' })
+  const lift = Animated.multiply(shift, -1)
+  const fullOpacity = scrollY.interpolate({ inputRange: [0, range * 0.6], outputRange: [1, 0], extrapolate: 'clamp' })
+  const fullScale = scrollY.interpolate({ inputRange: [0, range], outputRange: [1, 0.94], extrapolate: 'clamp' })
+  const compactOpacity = scrollY.interpolate({ inputRange: [range * 0.55, range], outputRange: [0, 1], extrapolate: 'clamp' })
+  const compactRise = scrollY.interpolate({ inputRange: [range * 0.55, range], outputRange: [6, 0], extrapolate: 'clamp' })
+
+  const set = (k: keyof typeof m) => (e: LayoutChangeEvent) => {
+    const v = Math.round(e.nativeEvent.layout.height)
+    setM(prev => (prev[k] === v ? prev : { ...prev, [k]: v }))
+  }
+
   return (
-    <View style={[s.header, { paddingTop: insets.top }]}>
+    <Animated.View onLayout={set('total')} style={[s.header, { transform: [{ translateY: lift }] }]}>
       <Topo />
-      <View style={s.headerBar}>
-        <Logo />
-        {photo
-          ? (
-            <Pressable accessibilityRole="button" accessibilityLabel="Profile" onPress={onProfile} hitSlop={10}>
-              <Image source={photo} contentFit="cover" style={s.headerPhoto} />
-            </Pressable>
-          )
-          : <IconButton icon="user" label="Profile" size={size.icon.xs} framed onPress={onProfile} />}
-      </View>
-      <View style={{ padding: space.lg, gap: space.md }}>
-        <HandicapCard {...handicap} collapsed={collapsed} />
-        {!collapsed && footer}
-      </View>
-    </View>
+      <Animated.View style={{ opacity: fullOpacity, transform: [{ scale: fullScale }], marginTop: m.bar, padding: space.lg, gap: space.md }}>
+        <HandicapCard {...handicap} />
+        {footer}
+      </Animated.View>
+      <Animated.View pointerEvents="none" style={[s.compactWrap, { opacity: compactOpacity, transform: [{ translateY: compactRise }] }]}>
+        <View onLayout={set('compact')} style={[s.hcCard, s.hcCollapsed]}>
+          <Text variant="label" color="textInverse">Your handicap</Text>
+          <Text variant="displaySm" color="textAccent">{handicap.index}</Text>
+        </View>
+      </Animated.View>
+      {/* Drawn last so it sits over the fading card; carries its own texture so it matches the header behind it. */}
+      <Animated.View onLayout={set('bar')} style={[s.barLayer, { paddingTop: insets.top, transform: [{ translateY: shift }] }]}>
+        <Topo />
+        <View style={s.headerBar}>
+          <Logo />
+          {photo
+            ? (
+              <Pressable accessibilityRole="button" accessibilityLabel="Profile" onPress={onProfile} hitSlop={10}>
+                <Image source={photo} contentFit="cover" style={s.headerPhoto} />
+              </Pressable>
+            )
+            : <IconButton icon="user" label="Profile" size={size.icon.xs} framed onPress={onProfile} />}
+        </View>
+      </Animated.View>
+    </Animated.View>
   )
 }
 
-export function HandicapCard({ index, member, club, rounds, best, avg, collapsed }: HandicapSummary & { collapsed?: boolean }) {
-  if (collapsed) {
-    return (
-      <View style={[s.hcCard, s.hcCollapsed]}>
-        <Text variant="label" color="textInverse">Your handicap</Text>
-        <Text variant="displaySm" color="textAccent">{index}</Text>
-      </View>
-    )
-  }
+export function HandicapCard({ index, member, club, rounds, best, avg }: HandicapSummary) {
   return (
     <View style={[s.hcCard, { gap: space.xl }]}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
@@ -161,13 +192,7 @@ export interface TabItem { key: string; label: string; icon: IconName; focused: 
 /** Bottom bar with the raised Play button in the middle. Two tabs either side. */
 export function TabBar({ left, right, onPlay }: { left: TabItem[]; right: TabItem[]; onPlay: () => void }) {
   const insets = useSafeAreaInsets()
-  const tab = (t: TabItem) => (
-    <Pressable key={t.key} onPress={t.onPress} accessibilityRole="tab" accessibilityState={{ selected: t.focused }} accessibilityLabel={t.label}
-      style={[s.tab, !t.focused && { opacity: 0.5 }]}>
-      <Icon name={t.icon} size={size.icon.md} />
-      <Text variant="caption" numberOfLines={1}>{t.label}</Text>
-    </Pressable>
-  )
+  const tab = ({ key, ...t }: TabItem) => <Tab key={key} {...t} />
   return (
     <View style={s.tabWrap} pointerEvents="box-none">
       <View style={[s.tabBar, { paddingBottom: Math.max(insets.bottom, space.lg) }]}>
@@ -179,12 +204,30 @@ export function TabBar({ left, right, onPlay }: { left: TabItem[]; right: TabIte
       <View style={s.tabBumpClip} pointerEvents="none"><View style={s.tabBump} /></View>
       {/* Lives inside tabWrap (not overflowing the bar) so the whole circle is tappable on Android. */}
       <View style={s.playLayer} pointerEvents="box-none">
-        <Pressable onPress={onPlay} accessibilityRole="button" accessibilityLabel="Play a round" style={({ pressed }) => [s.play, pressed && { transform: [{ scale: 0.96 }] }]}>
+        <PressScale onPress={onPlay} accessibilityRole="button" accessibilityLabel="Play a round" scaleTo={0.92} style={s.play}>
           <Icon name="tabPlay" size={size.icon.lg} />
           <Text variant="caption" color="textAccent" numberOfLines={1}>Play</Text>
-        </Pressable>
+        </PressScale>
       </View>
     </View>
+  )
+}
+
+/** Tab that fades up to full strength and lifts its icon a touch when it becomes the current tab. */
+function Tab({ label, icon, focused, onPress }: Omit<TabItem, 'key'>) {
+  const on = useRef(new Animated.Value(focused ? 1 : 0)).current
+  useEffect(() => {
+    Animated.timing(on, { toValue: focused ? 1 : 0, duration: motion.base, easing: Easing.out(Easing.quad), useNativeDriver: true }).start()
+  }, [focused])
+  const opacity = on.interpolate({ inputRange: [0, 1], outputRange: [0.5, 1] })
+  const translateY = on.interpolate({ inputRange: [0, 1], outputRange: [0, -2] })
+  return (
+    <PressScale onPress={onPress} accessibilityRole="tab" accessibilityState={{ selected: focused }} accessibilityLabel={label} scaleTo={0.92} style={s.tab}>
+      <Animated.View style={{ alignItems: 'center', gap: space.xxs, opacity }}>
+        <Animated.View style={{ transform: [{ translateY }] }}><Icon name={icon} size={size.icon.md} /></Animated.View>
+        <Text variant="caption" numberOfLines={1}>{label}</Text>
+      </Animated.View>
+    </PressScale>
   )
 }
 
@@ -224,7 +267,7 @@ export function RoundFeedCard(p: RoundFeedCardProps) {
   return (
     // The card body and the like button are sibling pressables: nesting buttons is invalid on web and confuses screen readers.
     <View style={s.feedCard}>
-     <Pressable onPress={p.onPress} accessibilityRole="button" accessibilityLabel={`${p.playerName}'s round at ${p.course}`}>
+     <PressScale onPress={p.onPress} accessibilityRole="button" accessibilityLabel={`${p.playerName}'s round at ${p.course}`} scaleTo={0.99}>
       <View style={{ flexDirection: 'row', gap: space.md, padding: space.lg }}>
         <Avatar name={p.playerName} photo={p.playerPhoto} tint={p.playerTint} />
         <View style={{ gap: space.md, flexShrink: 1 }}>
@@ -260,12 +303,12 @@ export function RoundFeedCard(p: RoundFeedCardProps) {
           </Panel>
         )}
       </View>
-     </Pressable>
+     </PressScale>
       <View style={{ paddingHorizontal: space.sm, paddingBottom: space.sm, paddingTop: space.xxs, gap: space.xxs }}>
         <View style={{ flexDirection: 'row', gap: space.md, padding: space.sm }}>
           <Pressable onPress={p.onLike} hitSlop={8} accessibilityRole="button" accessibilityLabel={p.liked ? 'Unlike' : 'Like'} accessibilityState={{ selected: p.liked }}
             style={{ flexDirection: 'row', alignItems: 'center', gap: space.xxs }}>
-            <Icon name="thumbsUp" size={size.icon.xs} tint={p.liked ? color.success : undefined} />
+            <Pop trigger={p.liked}><Icon name="thumbsUp" size={size.icon.xs} tint={p.liked ? color.success : undefined} /></Pop>
             <Text variant="caption" color={p.liked ? 'success' : 'text'}>{p.likes}</Text>
           </Pressable>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.xxs }}>
@@ -300,8 +343,10 @@ export function CommentBubble({ author, photo, tint, text, ago }: CommentProps) 
 const s = StyleSheet.create({
   header: {
     backgroundColor: color.surfaceInverse, borderBottomLeftRadius: radius.xxl, borderBottomRightRadius: radius.xxl,
-    boxShadow: shadow.header, overflow: 'hidden', zIndex: 2,
+    boxShadow: shadow.header, overflow: 'hidden', zIndex: 2, position: 'absolute', top: 0, left: 0, right: 0,
   },
+  barLayer: { position: 'absolute', top: 0, left: 0, right: 0, overflow: 'hidden', backgroundColor: color.surfaceInverse },
+  compactWrap: { position: 'absolute', left: space.lg, right: space.lg, bottom: space.lg },
   headerBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space.xxl, paddingVertical: space.sm },
   headerPhoto: { width: size.icon.lg, height: size.icon.lg, borderRadius: radius.pill, borderWidth: 1, borderColor: color.surface },
   hcCard: { backgroundColor: color.surfaceInverseDeep, borderRadius: radius.xl, padding: space.xl, overflow: 'hidden' },

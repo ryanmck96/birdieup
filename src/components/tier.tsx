@@ -1,7 +1,7 @@
 // Tier program UI (spec 7.3: tier badge and progress bar on the profile and leaderboard).
-import type { ReactNode } from 'react'
-import { Pressable, StyleSheet, View } from 'react-native'
-import { color, radius, space, tierColor } from '../theme'
+import { useEffect, useRef, type ReactNode } from 'react'
+import { AccessibilityInfo, Animated, Easing, Pressable, StyleSheet, View } from 'react-native'
+import { color, motion, radius, space, tierColor } from '../theme'
 import { fmtDate } from '../domain'
 import type { Tier, TierStatus } from '../tiers'
 import { Icon, Text } from './primitives'
@@ -26,9 +26,18 @@ export function TierRing({ tier, children, width = 2 }: { tier: Tier; children: 
 
 export function ProgressBar({ value, fill = color.primary, label }: { value: number; fill?: string; label: string }) {
   const pct = Math.max(0, Math.min(1, value)) * 100
+  // Fills from empty on first show, then eases between values. Width is a layout prop, so this stays on the JS driver.
+  const w = useRef(new Animated.Value(0)).current
+  useEffect(() => {
+    AccessibilityInfo.isReduceMotionEnabled().then(reduce => {
+      if (reduce) w.setValue(pct)
+      else Animated.timing(w, { toValue: pct, duration: motion.slow * 2, delay: motion.base, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start()
+    })
+  }, [pct])
+  const width = w.interpolate({ inputRange: [0, 100], outputRange: ['0%', '100%'] })
   return (
     <View style={s.track} accessible accessibilityRole="progressbar" accessibilityLabel={label} accessibilityValue={{ min: 0, max: 100, now: Math.round(pct) }}>
-      <View style={[s.fill, { width: `${pct}%`, backgroundColor: fill }]} />
+      <Animated.View style={[s.fill, { width, backgroundColor: fill }]} />
     </View>
   )
 }
