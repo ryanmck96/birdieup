@@ -1,5 +1,5 @@
 // Brand-level components built from the primitives: app header, handicap card, tab bar, feed card.
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { AccessibilityInfo, Animated, Easing, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native'
 import { Image, type ImageProps } from 'expo-image'
 import { LinearGradient } from 'expo-linear-gradient'
@@ -46,7 +46,8 @@ export interface HandicapSummary {
   avg: number | string
 }
 
-export function AppHeader({ onProfile, photo, handicap, collapsed }: { onProfile: () => void; photo?: string; handicap: HandicapSummary; collapsed?: boolean }) {
+/** `footer` sits under the handicap card (Home's tier strip) and hides while the header is collapsed. */
+export function AppHeader({ onProfile, photo, handicap, collapsed, footer }: { onProfile: () => void; photo?: string; handicap: HandicapSummary; collapsed?: boolean; footer?: ReactNode }) {
   const insets = useSafeAreaInsets()
   return (
     <View style={[s.header, { paddingTop: insets.top }]}>
@@ -61,8 +62,9 @@ export function AppHeader({ onProfile, photo, handicap, collapsed }: { onProfile
           )
           : <IconButton icon="user" label="Profile" size={size.icon.xs} framed onPress={onProfile} />}
       </View>
-      <View style={{ padding: space.lg }}>
+      <View style={{ padding: space.lg, gap: space.md }}>
         <HandicapCard {...handicap} collapsed={collapsed} />
+        {!collapsed && footer}
       </View>
     </View>
   )

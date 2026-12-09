@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { tierFor, tierStatus, xpEvents, type PlayedRound } from './tiers.ts'
+import { tierFor, tierStatus, tierTips, xpEvents, type PlayedRound } from './tiers.ts'
 
 const pars = Array(18).fill(4)
 let n = 0
@@ -73,4 +73,16 @@ test('warns before expiring XP drops a tier', () => {
   assert.equal(st.dropWarning?.needed, 10) // both awards from 5 Sep (15 XP) go together
   assert.equal(st.dropWarning?.to.id, 'par')
   assert.equal(tierStatus(rounds, '2026-11-01').dropWarning, null)
+})
+
+test('tips: first round, then streak, new course, best and handicap', () => {
+  assert.equal(tierTips([], '2026-12-09')[0].title, 'Log your first round')
+  // Rounds on Mondays 23 Nov and 30 Nov; today is Wednesday 9 Dec, so the streak needs a round this week
+  const rounds = [round('2026-11-23', { gross18: 88 }), round('2026-11-30', { gross18: 85, indexAfter: 14.2 })]
+  const tips = tierTips(rounds, '2026-12-09', 5)
+  assert.deepEqual(tips.map(t => t.title), ['Keep your 2-week streak', 'Play a new course', 'Beat your best of 85', 'Get your handicap below 14', 'Make your first birdie'])
+  // After playing this week the tip moves to the next bonus
+  assert.equal(tierTips([...rounds, round('2026-12-08')], '2026-12-09')[0].title, '1 more week for a streak bonus')
+  // A missed week starts again
+  assert.equal(tierTips(rounds, '2026-12-16')[0].title, 'Start a weekly streak')
 })

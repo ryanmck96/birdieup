@@ -1,10 +1,10 @@
 // Tier program UI (spec 7.3: tier badge and progress bar on the profile and leaderboard).
 import type { ReactNode } from 'react'
-import { StyleSheet, View } from 'react-native'
+import { Pressable, StyleSheet, View } from 'react-native'
 import { color, radius, space, tierColor } from '../theme'
 import { fmtDate } from '../domain'
 import type { Tier, TierStatus } from '../tiers'
-import { Text } from './primitives'
+import { Icon, Text } from './primitives'
 import { Card } from './surfaces'
 
 /** Pill with the tier's colour dot and name. */
@@ -34,11 +34,11 @@ export function ProgressBar({ value, fill = color.primary, label }: { value: num
 }
 
 /** Current tier, XP over the last 3 months and progress to the next tier, with a warning before a drop. */
-export function TierCard({ status }: { status: TierStatus }) {
+export function TierCard({ status, onPress }: { status: TierStatus; onPress?: () => void }) {
   const { tier, next, xp, progress, dropWarning } = status
   const toNext = next ? next.min - xp : 0
   return (
-    <Card style={{ gap: space.md }}>
+    <Card style={{ gap: space.md }} onPress={onPress}>
       <View style={s.row}>
         <View style={{ gap: space.xs }}>
           <Text variant="caption" color="textSecondary">Your tier</Text>
@@ -65,7 +65,31 @@ export function TierCard({ status }: { status: TierStatus }) {
   )
 }
 
+/** Slim tier summary for the dark Home header; opens the Tier screen. */
+export function TierStrip({ status, onPress }: { status: TierStatus; onPress: () => void }) {
+  const { tier, next, xp, progress } = status
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button"
+      accessibilityLabel={`${tier.name} tier, ${xp} XP. ${next ? `${next.min - xp} XP to ${next.name}.` : 'Top tier.'} Open tier details`}
+      style={({ pressed }) => [s.strip, pressed && { opacity: 0.8 }]}>
+      <View style={[s.dot, { backgroundColor: tierColor[tier.id] }]} />
+      <View style={{ flex: 1, gap: space.xs }}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+          <Text variant="captionStrong" color="textInverse">{tier.name} tier · {xp} XP</Text>
+          <Text variant="caption" color="textInverse" style={{ opacity: 0.6 }}>{next ? `${next.min - xp} to ${next.name}` : 'Top tier'}</Text>
+        </View>
+        <View style={[s.track, s.trackDark]}>
+          <View style={[s.fill, { width: `${Math.min(1, progress) * 100}%`, backgroundColor: tierColor[next?.id ?? tier.id] }]} />
+        </View>
+      </View>
+      <Icon name="caretRight" size={14} tint={color.textInverse} />
+    </Pressable>
+  )
+}
+
 const s = StyleSheet.create({
+  strip: { flexDirection: 'row', alignItems: 'center', gap: space.md, backgroundColor: color.glassOnDark, borderRadius: radius.md, paddingHorizontal: space.lg, paddingVertical: space.md },
+  trackDark: { height: 4, backgroundColor: 'rgba(246, 252, 246, 0.12)' },
   badge: { flexDirection: 'row', alignItems: 'center', gap: space.xs, alignSelf: 'flex-start', borderWidth: 1.5, borderRadius: radius.pill, paddingHorizontal: space.md, paddingVertical: space.xxs, backgroundColor: color.surface },
   badgeSm: { gap: space.xxs, borderWidth: 1, paddingHorizontal: space.xs, paddingVertical: 1 },
   dot: { width: 10, height: 10, borderRadius: 5 },

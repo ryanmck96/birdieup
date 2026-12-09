@@ -3,6 +3,8 @@ import { createNativeStackNavigator, type NativeStackScreenProps } from '@react-
 import { createBottomTabNavigator, type BottomTabBarProps } from '@react-navigation/bottom-tabs'
 import { color } from './theme'
 import { TabBar, type TabItem } from './components'
+import { ActivityScreen } from './screens/ActivityFeed'
+import { TierScreen } from './screens/TierScreen'
 import { useStore } from './store'
 import { PlayFlowProvider, usePlayFlow } from './screens/PlayFlow'
 import { WelcomeScreen, LoginScreen } from './screens/AuthScreens'
@@ -29,6 +31,8 @@ export type RootParams = {
   Calculator: undefined
   Profile: undefined
   AddCourse: undefined
+  Activity: undefined
+  Tier: undefined
 }
 
 export type ScreenProps<K extends keyof RootParams> = NativeStackScreenProps<RootParams, K>
@@ -90,6 +94,8 @@ export function RootNavigator() {
               <Stack.Screen name="Friend" component={FriendScreen} />
               <Stack.Screen name="Calculator" component={CalculatorScreen} />
               <Stack.Screen name="Profile" component={ProfileScreen} />
+              <Stack.Screen name="Activity" component={ActivityScreen} />
+              <Stack.Screen name="Tier" component={TierScreen} />
               <Stack.Screen name="AddCourse" component={AddCourseScreen} options={{ presentation: 'modal' }} />
             </>
           )}

@@ -1,32 +1,59 @@
-// Home: brand header with handicap card (collapses on scroll) and the activity feed. Figma "Home".
+// Home: brand header with handicap card and tier strip (collapses on scroll), quick actions, the latest activity,
+// refer a friend, this month's rewards and the quickest ways to earn tier XP.
 import { useState } from 'react'
-import { FlatList, LayoutAnimation, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native'
+import { LayoutAnimation, ScrollView, Share, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native'
 import { color, space, size } from '../theme'
-import { AppHeader, Button, EmptyState, RoundFeedCard, Text } from '../components'
-import { useStore, updateRound } from '../store'
-import { fmtDate, fmtIndex, me, playerById, playerStats, roundCourse, roundStats, courseById, timeAgo } from '../domain'
+import { AppHeader, Button, EmptyState, LinkButton, PromoCard, QuickActions, SectionHeader, Text, TierStrip, type QuickAction } from '../components'
+import { today, useStore } from '../store'
+import { courseById, fmtIndex, me, monthKey, monthlyLeaderboard, playedRounds, playerStats, playerTier } from '../domain'
+import { tierTips } from '../tiers'
 import { memberPrefix } from '../signup'
 import { usePlayFlow } from './PlayFlow'
-import { TAB_BAR_SPACE } from './shared'
-import type { Round } from '../store'
+import { FeedItem, feedEntries, feedKey } from './ActivityFeed'
+import { TipList } from './TierTips'
+import { TAB_BAR_SPACE, notify } from './shared'
 import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs'
 import type { TabParams } from '../navigation'
 
+const FEED_PREVIEW = 4
+
+const ordinal = (n: number) => `${n}${['th', 'st', 'nd', 'rd'][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] ?? 'th'}`
+
+const INVITE = "I'm tracking my golf on BirdieUp. Join me so we can compare rounds and take each other on."
+
 export function HomeScreen({ navigation }: BottomTabScreenProps<TabParams, 'Home'>) {
-  const [state, setState] = useStore()
+  const [state] = useStore()
   const { openPlay } = usePlayFlow()
   const [collapsed, setCollapsed] = useState(false)
   const user = me(state)
   const stats = playerStats(user.id, state)
-
-  // One feed card per player per completed round, newest first.
-  const feed = state.rounds
-    .filter(r => r.complete)
-    .slice()
-    .sort((a, b) => b.date.localeCompare(a.date))
-    .flatMap(r => r.playerIds.map(pid => ({ round: r, pid })))
-
+  const tier = playerTier(user.id, state)
+  const tips = tierTips(playedRounds(user.id, state), today())
+  const feed = feedEntries(state)
   const live = state.rounds.find(r => !r.complete)
+  const root = navigation.getParent()
+
+  const month = monthKey(today())
+  const board = monthlyLeaderboard(state, month)
+  const myRow = board.findIndex(r => r.player.id === user.id)
+  const now = new Date()
+  const daysLeft = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate() - now.getDate()
+  const monthName = now.toLocaleDateString('en-GB', { month: 'long' })
+
+  // Account nudges come first while they're relevant, then the everyday actions.
+  const actions: QuickAction[] = [
+    { key: 'play', title: 'Play a round', detail: 'Score it hole by hole', icon: 'tabPlay', featured: true, onPress: () => openPlay() },
+    !user.photo && { key: 'photo', title: 'Add a photo', detail: 'So your mates know it is you', icon: 'user', onPress: () => root?.navigate('Profile') },
+    state.profile.goalIndex == null && { key: 'goal', title: 'Set a goal', detail: 'Pick a handicap to aim for', icon: 'tabStats', onPress: () => root?.navigate('Profile') },
+    { key: 'comp', title: 'Create a competition', detail: 'Run a society day or club event', icon: 'tabRewards', onPress: () => root?.navigate('CreateTournament') },
+    { key: 'friend', title: 'Add a friend', detail: 'Compare rounds head to head', icon: 'tabFriends', onPress: () => navigation.navigate('Friends') },
+    { key: 'calc', title: 'Handicap calculator', detail: 'What you need to shoot', icon: 'scorecard', onPress: () => root?.navigate('Calculator') },
+  ].filter(Boolean) as QuickAction[]
+
+  const invite = async () => {
+    try { await Share.share({ message: INVITE }) }
+    catch { notify('Sharing is not available here', INVITE) }
+  }
 
   const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     const next = e.nativeEvent.contentOffset.y > 60
@@ -36,15 +63,12 @@ export function HomeScreen({ navigation }: BottomTabScreenProps<TabParams, 'Home
     }
   }
 
-  const toggleLike = (r: Round) =>
-    updateRound(setState, r.id, x => ({ likes: x.likes.includes(user.id) ? x.likes.filter(id => id !== user.id) : [...x.likes, user.id] }))
-
   return (
     <View style={{ flex: 1, backgroundColor: color.bg }}>
       <AppHeader
         collapsed={collapsed}
         photo={user.photo}
-        onProfile={() => navigation.getParent()?.navigate('Profile')}
+        onProfile={() => root?.navigate('Profile')}
         handicap={{
           index: fmtIndex(user.index),
           member: state.profile.memberNo ? { label: `${memberPrefix(state.profile.handicapBody)} No`, value: state.profile.memberNo } : undefined,
@@ -53,58 +77,40 @@ export function HomeScreen({ navigation }: BottomTabScreenProps<TabParams, 'Home
           best: stats.best ?? '–',
           avg: stats.avg ?? '–',
         }}
+        footer={<TierStrip status={tier} onPress={() => root?.navigate('Tier')} />}
       />
-      <FlatList
-        data={feed}
-        keyExtractor={item => `${item.round.id}:${item.pid}`}
-        onScroll={onScroll}
-        scrollEventThrottle={32}
-        contentContainerStyle={{ paddingHorizontal: size.screenGutter, paddingTop: space.huge, paddingBottom: TAB_BAR_SPACE, gap: space.xl }}
-        ListHeaderComponent={
-          <View style={{ gap: space.xl }}>
-            {live && (
-              <Button label={`Resume round · ${courseById(state, live.courseId)?.name ?? ''}`} onPress={() => navigation.getParent()?.navigate('Round', { id: live.id })} />
-            )}
-            <Text variant="heading">Activity Feed</Text>
-          </View>
-        }
-        ListEmptyComponent={
-          <EmptyState title="No rounds yet" body="Log your first round and it'll show up here for your mates to see."
-            action={<Button label="Play a round" inline onPress={() => openPlay()} style={{ marginTop: space.md }} />} />
-        }
-        renderItem={({ item: { round, pid }, index }) => {
-          const p = playerById(state, pid)
-          const course = courseById(state, round.courseId)
-          const rs = roundStats(round, pid, state)
-          const last = round.comments[round.comments.length - 1]
-          const author = last && playerById(state, last.by)
-          const rated = roundCourse(state, round)
-          return (
-            <RoundFeedCard
-              playerName={p.name}
-              playerPhoto={p.photo}
-              playerTint={p.tint}
-              playerIndex={fmtIndex(round.handicaps[pid] ?? p.index)}
-              course={course?.name ?? 'Unknown course'}
-              location={course?.location ?? ''}
-              teeName={rated?.tee ?? round.teeName}
-              date={fmtDate(round.date)}
-              photo={index === 0}
-              stats={[
-                round.format === 'stableford' ? { label: 'Points', value: rs.points } : { label: 'Score', value: rs.gross },
-                { label: 'Putts', value: rs.putts ?? '–' },
-                { label: 'GIR%', value: rs.girPct ?? '–' },
-              ]}
-              likes={round.likes.length}
-              liked={round.likes.includes(user.id)}
-              comments={round.comments.length}
-              latestComment={last ? { author: author.name, photo: author.photo, tint: author.tint, text: last.text, ago: timeAgo(last.at) } : undefined}
-              onLike={() => toggleLike(round)}
-              onPress={() => navigation.getParent()?.navigate('RoundDetail', { id: round.id })}
-            />
-          )
-        }}
-      />
+      <ScrollView onScroll={onScroll} scrollEventThrottle={32}
+        contentContainerStyle={{ paddingHorizontal: size.screenGutter, paddingTop: space.xxl, paddingBottom: TAB_BAR_SPACE, gap: space.xxl }}>
+        {live && (
+          <Button label={`Resume round · ${courseById(state, live.courseId)?.name ?? ''}`} onPress={() => root?.navigate('Round', { id: live.id })} />
+        )}
+
+        <QuickActions actions={actions} />
+
+        <View style={{ gap: space.lg }}>
+          <SectionHeader title="Activity Feed" />
+          {feed.length === 0
+            ? <EmptyState title="No rounds yet" body="Log your first round and it'll show up here for your mates to see."
+                action={<Button label="Play a round" inline onPress={() => openPlay()} style={{ marginTop: space.md }} />} />
+            : feed.slice(0, FEED_PREVIEW).map((e, i) => <FeedItem key={feedKey(e)} entry={e} photo={i === 0} />)}
+          {feed.length > FEED_PREVIEW && <Button variant="secondary" label={`View all ${feed.length}`} onPress={() => root?.navigate('Activity')} />}
+        </View>
+
+        <PromoCard dark eyebrow="Refer a friend" title="Golf is better with your mates"
+          body="Invite friends to compare rounds, settle head to heads and climb the leaderboard together."
+          action={<Button variant="secondary" label="Invite a friend" onPress={invite} />} />
+
+        <PromoCard eyebrow={`${monthName} rewards · ${daysLeft} day${daysLeft === 1 ? '' : 's'} left`}
+          title={myRow >= 0 ? `You're ${ordinal(myRow + 1)} with ${board[myRow].points} points` : 'Get on this month’s leaderboard'}
+          body={myRow >= 0 ? 'The top 3 win when the month closes.' : 'Play verified competition rounds to earn points. The top 3 win when the month closes.'}
+          action={<LinkButton label="See the leaderboard" chevron align="flex-start" onPress={() => navigation.navigate('Rewards')} />} />
+
+        <View style={{ gap: space.lg }}>
+          <SectionHeader title="Ways to increase your tier" actionLabel="Your tier" onAction={() => root?.navigate('Tier')} />
+          <TipList tips={tips} />
+          <Text variant="caption" color="textSecondary">You are {tier.tier.name} with {tier.xp} XP from the last 3 months.</Text>
+        </View>
+      </ScrollView>
     </View>
   )
 }

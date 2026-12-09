@@ -26,7 +26,7 @@ Product decisions should keep casual logging effortless while making verified sc
 An iOS/Android app built with Expo (React Native + TypeScript), styled from the [Figma designs](https://www.figma.com/design/YDrz7lO2O3R2czWnPJMxVc/BirdieUp). Data is stored on the device (AsyncStorage); there is no backend yet.
 
 - **Sign in and sign up**: welcome, email login and a four-step account creation (account, handicap, how you found us, profile). These are local only: no password is stored or checked, and Google sign-in is a stub.
-- **Home**: a handicap card that collapses as you scroll, an activity feed with likes and comments, and "Resume round".
+- **Home**: a handicap card with a tier strip below it (both collapse as you scroll), a row of quick actions (play, account nudges such as adding a photo or goal, create a competition, add a friend, handicap calculator), the latest 4 activity cards with "View all", refer a friend (shares an invite message; no link until the app is in the stores), this month's rewards position, and the quickest ways to earn tier XP.
 - **Play**: select a course (search, nearby, recent), then set up the round (18 or 9 holes, starting hole, home, away or competition, tee), then choose players and a format.
 - **Rounds**: solo or group, stroke play or Stableford, scored hole by hole. Strokes are given per hole from the WHS playing handicap (halved for 9 holes), and there is a live leaderboard, a scorecard, comments and partner verification.
 - **Tournaments**: a leaderboard with countback (last 9, 6, 3, 1). Scores show as provisional, verified or under review. Results export as CSV.

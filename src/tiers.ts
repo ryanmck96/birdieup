@@ -57,8 +57,8 @@ const addDays = (iso: string, days: number) => {
 /** Weeks since 1970, starting on Mondays. */
 const weekNo = (iso: string) => Math.floor((Date.parse(`${iso}T12:00:00Z`) / 86400000 + 3) / 7)
 
-/** Every XP award the player has earned, oldest first. Rounds may be in any order. */
-export function xpEvents(rounds: PlayedRound[]): XpEvent[] {
+/** Walks the rounds once, returning every XP award (oldest first) and what the player has done so far. */
+function walk(rounds: PlayedRound[]) {
   const sorted = [...rounds].sort((a, b) => a.date.localeCompare(b.date))
   const events: XpEvent[] = []
   const courses = new Set<string>()
@@ -99,7 +99,37 @@ export function xpEvents(rounds: PlayedRound[]): XpEvent[] {
       if (run % STREAK_WEEKS === 0) add(XP.streak, `${run} weeks in a row`)
     }
   }
-  return events
+  return { events, courses, weeks, firsts, best, indexFloor }
+}
+
+/** Every XP award the player has earned, oldest first. Rounds may be in any order. */
+export const xpEvents = (rounds: PlayedRound[]): XpEvent[] => walk(rounds).events
+
+export interface TierTip { title: string; detail: string; xp: number }
+
+/** The quickest next XP for this player, most useful first (Home's "ways to increase your tier"). */
+export function tierTips(rounds: PlayedRound[], today: string, max = 3): TierTip[] {
+  const { courses, weeks, firsts, best, indexFloor } = walk(rounds)
+  const tips: TierTip[] = []
+  const thisWeek = weekNo(today)
+  // The streak still counts if the last round was last week
+  const end = weeks.has(thisWeek) ? thisWeek : weeks.has(thisWeek - 1) ? thisWeek - 1 : null
+  let run = 0
+  if (end != null) while (weeks.has(end - run)) run++
+  const toBonus = STREAK_WEEKS - (run % STREAK_WEEKS)
+
+  if (!rounds.length) tips.push({ title: 'Log your first round', detail: 'Every finished round earns XP, and a new course earns more.', xp: XP.round + XP.newCourse })
+  else if (end === thisWeek - 1) tips.push({ title: `Keep your ${run}-week streak`, detail: 'Play a round before Sunday.', xp: XP.round + (toBonus === 1 ? XP.streak : 0) })
+  else if (end === thisWeek) tips.push({ title: `${toBonus} more week${toBonus > 1 ? 's' : ''} for a streak bonus`, detail: `Play a round every week. Every ${STREAK_WEEKS} weeks in a row earns a bonus.`, xp: XP.streak })
+  else tips.push({ title: 'Start a weekly streak', detail: `Play a round every week. Every ${STREAK_WEEKS} weeks in a row earns a bonus.`, xp: XP.streak })
+
+  if (rounds.length) tips.push({ title: 'Play a new course', detail: `You have played ${courses.size} course${courses.size === 1 ? '' : 's'} so far.`, xp: XP.newCourse })
+  if (best != null) tips.push({ title: `Beat your best of ${best}`, detail: 'A new personal best over 18 holes.', xp: XP.milestone })
+  if (indexFloor != null) tips.push({ title: `Get your handicap below ${indexFloor}`, detail: 'Each new whole number earns XP.', xp: XP.milestone })
+  for (const f of ['Birdie', 'Eagle']) {
+    if (rounds.length && !firsts.has(f)) { tips.push({ title: `Make your first ${f.toLowerCase()}`, detail: 'A one-off bonus.', xp: XP.milestone }); break }
+  }
+  return tips.slice(0, max)
 }
 
 export const tierFor = (xp: number): Tier => [...TIERS].reverse().find(t => xp >= t.min)!
