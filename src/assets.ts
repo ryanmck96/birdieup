@@ -31,6 +31,7 @@ export const icons = {
   penaltyUnplayable: require('../assets/figma/penalty-cactus.svg'),
   penaltyOther: require('../assets/figma/penalty-gavel.svg'),
   flagUae: require('../assets/figma/flag-uae.svg'),
+  trophy: require('../assets/figma/trophy.svg'),
 } as const
 
 export type IconName = keyof typeof icons
@@ -52,4 +53,9 @@ export const images = {
   hero7: require('../assets/figma/hero-7.jpg'),
   hero8: require('../assets/figma/hero-8.jpg'),
   roundPhoto: require('../assets/figma/round-photo.png'),
+  // Tier badges, cut from the "Glossy Golf Badge Quartet" artwork in the Home redesign
+  tierPar: require('../assets/figma/tier-par.png'),
+  tierBirdie: require('../assets/figma/tier-birdie.png'),
+  tierEagle: require('../assets/figma/tier-eagle.png'),
+  tierAlbatross: require('../assets/figma/tier-albatross.png'),
 } as const

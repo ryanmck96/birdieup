@@ -4,7 +4,7 @@ import { AccessibilityInfo, Animated, Easing, Pressable, StyleSheet, View, type 
 import { Image, type ImageProps } from 'expo-image'
 import { LinearGradient } from 'expo-linear-gradient'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { color, motion, radius, shadow, size, space, tee as teeColors, type AvatarTint } from '../theme'
+import { color, motion, palette, radius, shadow, size, space, tee as teeColors, type AvatarTint } from '../theme'
 import { images, type IconName } from '../assets'
 import { Dot, Icon, Location, Text } from './primitives'
 import { IconButton } from './controls'
@@ -40,23 +40,43 @@ export function Topo({ variant = 'header', style }: { variant?: 'header' | 'auth
 
 export interface HandicapSummary {
   index: number | string
-  member?: { label: string; value: string }
   club?: string
   rounds: number | string
   best: number | string
   avg: number | string
+  /** Top-right of the card, above "Member of": the tier pill. */
+  badge?: ReactNode
 }
 
 export interface HeaderMeasure { height: number; range: number }
 
+const HEADER_TOP = palette.forest700
+const HEADER_BOTTOM = palette.ink950
+
+/** Brand header backdrop: the green-to-black gradient with the contour texture over it. Fills its parent. */
+export const HeaderBackdrop = () => (
+  <>
+    <LinearGradient colors={[HEADER_TOP, HEADER_BOTTOM]} style={StyleSheet.absoluteFill} />
+    <Topo />
+  </>
+)
+
+/** Colour `t` (0–1) of the way down the header gradient, so the pinned top bar can match what sits behind it. */
+const gradientAt = (t: number) => {
+  const a = parseInt(HEADER_TOP.slice(1), 16), b = parseInt(HEADER_BOTTOM.slice(1), 16)
+  const ch = (shift: number) => Math.round(((a >> shift) & 255) + (((b >> shift) & 255) - ((a >> shift) & 255)) * Math.min(1, Math.max(0, t)))
+  return `rgb(${ch(16)}, ${ch(8)}, ${ch(0)})`
+}
+
 /**
- * Home's brand header. It floats over the scroll view and follows the scroll position on the native driver:
- * the whole header slides up by the scroll distance (up to `range`) while the logo bar is pushed back down so it
- * stays put. The full handicap card and `footer` fade out as they go, and a compact handicap row fades in at the
- * bottom edge. Nothing re-lays out while scrolling, so there is no feedback loop and no jump.
+ * Home's header (Figma 131:438): greeting and member number, then a glass handicap card on a green-to-black gradient.
+ * It floats over the scroll view and follows the scroll on the native driver: the header slides up by the scroll
+ * distance (up to `range`) while the greeting bar is pushed back down so it stays put. The full card fades out and a
+ * compact handicap row fades in at the bottom edge. Nothing re-lays out while scrolling, so there is no jump.
  * `onMeasure` reports the full height (pad the scroll content by it) and the collapse distance.
  */
-export function AppHeader({ onProfile, photo, handicap, footer, scrollY, onMeasure }: {
+export function AppHeader({ greeting, member, onProfile, photo, handicap, footer, scrollY, onMeasure }: {
+  greeting: string; member?: { label: string; value: string }
   onProfile: () => void; photo?: string; handicap: HandicapSummary; footer?: ReactNode
   scrollY: Animated.Value; onMeasure?: (m: HeaderMeasure) => void
 }) {
@@ -77,48 +97,57 @@ export function AppHeader({ onProfile, photo, handicap, footer, scrollY, onMeasu
     const v = Math.round(e.nativeEvent.layout.height)
     setM(prev => (prev[k] === v ? prev : { ...prev, [k]: v }))
   }
+  const barEnd = m.total ? gradientAt(m.bar / m.total) : HEADER_TOP
 
   return (
     <Animated.View onLayout={set('total')} style={[s.header, { transform: [{ translateY: lift }] }]}>
-      <Topo />
+      <HeaderBackdrop />
       <Animated.View style={{ opacity: fullOpacity, transform: [{ scale: fullScale }], marginTop: m.bar, padding: space.lg, gap: space.md }}>
         <HandicapCard {...handicap} />
         {footer}
       </Animated.View>
       <Animated.View pointerEvents="none" style={[s.compactWrap, { opacity: compactOpacity, transform: [{ translateY: compactRise }] }]}>
         <View onLayout={set('compact')} style={[s.hcCard, s.hcCollapsed]}>
-          <Text variant="label" color="textInverse">Your handicap</Text>
+          <Text variant="label">Your handicap</Text>
           <Text variant="displaySm" color="textAccent">{handicap.index}</Text>
         </View>
       </Animated.View>
-      {/* Drawn last so it sits over the fading card; carries its own texture so it matches the header behind it. */}
+      {/* Drawn last so it sits over the fading card; carries the top of the gradient and texture so it blends in. */}
       <Animated.View onLayout={set('bar')} style={[s.barLayer, { paddingTop: insets.top, transform: [{ translateY: shift }] }]}>
+        <LinearGradient colors={[HEADER_TOP, barEnd]} style={StyleSheet.absoluteFill} />
         <Topo />
         <View style={s.headerBar}>
-          <Logo />
-          {photo
-            ? (
-              <Pressable accessibilityRole="button" accessibilityLabel="Profile" onPress={onProfile} hitSlop={10}>
-                <Image source={photo} contentFit="cover" style={s.headerPhoto} />
-              </Pressable>
-            )
-            : <IconButton icon="user" label="Profile" size={size.icon.xs} framed onPress={onProfile} />}
+          <View style={{ gap: space.md, flexShrink: 1 }}>
+            <Text variant="title" numberOfLines={1}>{greeting}</Text>
+            {member && (
+              <View style={{ flexDirection: 'row', gap: space.xxs }}>
+                <Text variant="captionStrong" style={{ opacity: 0.5 }}>{member.label}:</Text>
+                <Text variant="captionRegular">{member.value}</Text>
+              </View>
+            )}
+          </View>
+          <Pressable accessibilityRole="button" accessibilityLabel="Profile" onPress={onProfile} hitSlop={10}
+            style={({ pressed }) => [s.profileBtn, photo && { padding: 0 }, pressed && { opacity: 0.8 }]}>
+            {photo
+              ? <Image source={photo} contentFit="cover" style={s.headerPhoto} />
+              : <Icon name="user" size={18} />}
+          </Pressable>
         </View>
       </Animated.View>
     </Animated.View>
   )
 }
 
-export function HandicapCard({ index, member, club, rounds, best, avg }: HandicapSummary) {
+export function HandicapCard({ index, club, rounds, best, avg, badge }: HandicapSummary) {
   return (
     <View style={[s.hcCard, { gap: space.xl }]}>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: space.md }}>
         <View style={{ gap: space.lg }}>
-          <Text variant="label" color="textInverse">Your handicap</Text>
+          <Text variant="label">Your handicap</Text>
           <Text variant="displayXl" color="textAccent" accessibilityLabel={`Handicap index ${index}`}>{index}</Text>
         </View>
         <View style={{ gap: space.lg, alignItems: 'flex-end', flexShrink: 1 }}>
-          {member ? <Meta label={`${member.label}:`} value={member.value} /> : null}
+          {badge}
           {club ? <Meta label="Member of" value={club} /> : null}
         </View>
       </View>
@@ -180,53 +209,36 @@ export function PhotoCarousel({ photos, cardWidth = 175, cardHeight = 209, gap =
 
 // ---------- Tab bar ----------
 
-// Play and the bump share a centre, so the white ring between them is even all the way round.
-const PLAY_RING = 6
-const BUMP_STROKE = 1
-const BUMP = size.tabBarPlay + 2 * (PLAY_RING + BUMP_STROKE)
-/** How far the bump rises above the bar. */
-const TAB_BUMP_RISE = 11
-
 export interface TabItem { key: string; label: string; icon: IconName; focused: boolean; onPress: () => void }
 
-/** Bottom bar with the raised Play button in the middle. Two tabs either side. */
+/** Floating glass pill (Figma 131:760). Two tabs either side of Play, which is a tab like the others but in neon. */
 export function TabBar({ left, right, onPlay }: { left: TabItem[]; right: TabItem[]; onPlay: () => void }) {
   const insets = useSafeAreaInsets()
   const tab = ({ key, ...t }: TabItem) => <Tab key={key} {...t} />
   return (
-    <View style={s.tabWrap} pointerEvents="box-none">
-      <View style={[s.tabBar, { paddingBottom: Math.max(insets.bottom, space.lg) }]}>
+    <View style={[s.tabWrap, { bottom: Math.max(insets.bottom, space.xxl) }]} pointerEvents="box-none">
+      <View style={s.tabBar}>
         {left.map(tab)}
-        <View style={s.playSlot} />
+        <Tab label="Play" icon="tabPlay" focused={false} onPress={onPlay} accent />
         {right.map(tab)}
-      </View>
-      {/* Drawn over the bar and cut off just below its top line, so the line stops at the bump and the two read as one outline. */}
-      <View style={s.tabBumpClip} pointerEvents="none"><View style={s.tabBump} /></View>
-      {/* Lives inside tabWrap (not overflowing the bar) so the whole circle is tappable on Android. */}
-      <View style={s.playLayer} pointerEvents="box-none">
-        <PressScale onPress={onPlay} accessibilityRole="button" accessibilityLabel="Play a round" scaleTo={0.92} style={s.play}>
-          <Icon name="tabPlay" size={size.icon.lg} />
-          <Text variant="caption" color="textAccent" numberOfLines={1}>Play</Text>
-        </PressScale>
       </View>
     </View>
   )
 }
 
-/** Tab that fades up to full strength and lifts its icon a touch when it becomes the current tab. */
-function Tab({ label, icon, focused, onPress }: Omit<TabItem, 'key'>) {
+/** Tab whose highlight pill fades in and icon lifts a touch when it becomes the current tab. */
+function Tab({ label, icon, focused, onPress, accent }: Omit<TabItem, 'key'> & { accent?: boolean }) {
   const on = useRef(new Animated.Value(focused ? 1 : 0)).current
   useEffect(() => {
     Animated.timing(on, { toValue: focused ? 1 : 0, duration: motion.base, easing: Easing.out(Easing.quad), useNativeDriver: true }).start()
   }, [focused])
-  const opacity = on.interpolate({ inputRange: [0, 1], outputRange: [0.5, 1] })
-  const translateY = on.interpolate({ inputRange: [0, 1], outputRange: [0, -2] })
+  const translateY = on.interpolate({ inputRange: [0, 1], outputRange: [0, -1] })
   return (
-    <PressScale onPress={onPress} accessibilityRole="tab" accessibilityState={{ selected: focused }} accessibilityLabel={label} scaleTo={0.92} style={s.tab}>
-      <Animated.View style={{ alignItems: 'center', gap: space.xxs, opacity }}>
-        <Animated.View style={{ transform: [{ translateY }] }}><Icon name={icon} size={size.icon.md} /></Animated.View>
-        <Text variant="caption" numberOfLines={1}>{label}</Text>
-      </Animated.View>
+    <PressScale onPress={onPress} accessibilityRole={accent ? 'button' : 'tab'} accessibilityState={accent ? undefined : { selected: focused }}
+      accessibilityLabel={accent ? 'Play a round' : label} scaleTo={0.92} style={s.tab}>
+      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, s.tabActive, { opacity: on }]} />
+      <Animated.View style={{ transform: [{ translateY }] }}><Icon name={icon} size={size.icon.sm} /></Animated.View>
+      <Text variant="caption" color={accent ? 'textAccent' : 'text'} numberOfLines={1}>{label}</Text>
     </PressScale>
   )
 }
@@ -342,36 +354,25 @@ export function CommentBubble({ author, photo, tint, text, ago }: CommentProps) 
 
 const s = StyleSheet.create({
   header: {
-    backgroundColor: color.surfaceInverse, borderBottomLeftRadius: radius.xxl, borderBottomRightRadius: radius.xxl,
+    backgroundColor: palette.ink950, borderBottomLeftRadius: radius.xxl, borderBottomRightRadius: radius.xxl,
     boxShadow: shadow.header, overflow: 'hidden', zIndex: 2, position: 'absolute', top: 0, left: 0, right: 0,
   },
-  barLayer: { position: 'absolute', top: 0, left: 0, right: 0, overflow: 'hidden', backgroundColor: color.surfaceInverse },
+  barLayer: { position: 'absolute', top: 0, left: 0, right: 0, overflow: 'hidden' },
+  profileBtn: { backgroundColor: 'rgba(255, 255, 255, 0.2)', borderWidth: 1, borderColor: palette.forest800, borderRadius: radius.pill, padding: 7, overflow: 'hidden' },
   compactWrap: { position: 'absolute', left: space.lg, right: space.lg, bottom: space.lg },
-  headerBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space.xxl, paddingVertical: space.sm },
-  headerPhoto: { width: size.icon.lg, height: size.icon.lg, borderRadius: radius.pill, borderWidth: 1, borderColor: color.surface },
-  hcCard: { backgroundColor: color.surfaceInverseDeep, borderRadius: radius.xl, padding: space.xl, overflow: 'hidden' },
+  headerBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.md, paddingHorizontal: space.xxl, paddingVertical: space.sm },
+  headerPhoto: { width: 34, height: 34, borderRadius: radius.pill },
+  hcCard: { backgroundColor: color.surfaceInverseDeep, borderWidth: 1, borderColor: color.borderAccent, borderRadius: radius.xl, padding: space.xl, overflow: 'hidden' },
   hcCollapsed: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: space.md },
   photoCard: { borderRadius: radius.lg, borderWidth: 2, borderColor: color.bg, overflow: 'hidden', backgroundColor: color.surface },
-  // Bump and Play are centred by the wrapper; tabs share the remaining width equally so it works on any screen width.
-  tabWrap: { position: 'absolute', left: 0, right: 0, bottom: 0, alignItems: 'center' },
-  tabBumpClip: { position: 'absolute', top: 0, width: BUMP, height: TAB_BUMP_RISE + BUMP_STROKE, overflow: 'hidden' },
-  tabBump: {
-    width: BUMP, height: BUMP, borderRadius: BUMP / 2,
-    backgroundColor: color.surface, borderWidth: BUMP_STROKE, borderColor: color.tabBarBorder,
-  },
+  tabWrap: { position: 'absolute', left: size.screenGutter, right: size.screenGutter },
   tabBar: {
-    marginTop: TAB_BUMP_RISE, alignSelf: 'stretch', flexDirection: 'row', alignItems: 'flex-start',
-    backgroundColor: color.surface, borderWidth: 1, borderBottomWidth: 0, borderColor: color.tabBarBorder,
-    borderTopLeftRadius: radius.xxl, borderTopRightRadius: radius.xxl, paddingTop: space.lg, paddingHorizontal: space.sm,
+    flexDirection: 'row', gap: space.xxs, padding: space.sm, borderRadius: radius.pill,
+    backgroundColor: color.tabBar, borderWidth: 1, borderColor: color.tabBarBorder, boxShadow: shadow.header,
   },
-  tab: { flex: 1, alignItems: 'center', gap: space.xxs, paddingVertical: space.xs },
-  playSlot: { width: size.tabBarPlay + space.lg },
-  playLayer: { position: 'absolute', top: PLAY_RING + BUMP_STROKE, left: 0, right: 0, alignItems: 'center' },
-  play: {
-    width: size.tabBarPlay, height: size.tabBarPlay, borderRadius: size.tabBarPlay / 2,
-    backgroundColor: color.primary, alignItems: 'center', justifyContent: 'center', gap: space.xxs,
-  },
+  tab: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: space.xxs, padding: space.xs, borderRadius: radius.pill },
+  tabActive: { backgroundColor: color.tabActive, borderRadius: radius.pill },
   feedCard: { backgroundColor: color.surface, borderRadius: radius.xl, borderWidth: 1, borderColor: color.border, boxShadow: shadow.card, overflow: 'hidden' },
   photoPanel: { height: 297, borderRadius: radius.md, overflow: 'hidden', padding: space.lg, gap: space.md, justifyContent: 'flex-end', backgroundColor: color.surfaceSunken },
-  comment: { flexDirection: 'row', alignItems: 'flex-start', gap: space.sm, padding: space.sm, backgroundColor: color.surface, borderRadius: radius.md },
+  comment: { flexDirection: 'row', alignItems: 'flex-start', gap: space.sm, padding: space.sm, borderRadius: radius.md },
 })

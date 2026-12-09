@@ -5,6 +5,9 @@
 
 /** Raw palette. Prefer the semantic `color` map below in components. */
 export const palette = {
+  ink950: '#09130f', // app background (dark theme, Home redesign)
+  ink900: '#0f1c17', // card surface
+  forest700: '#033a27', // header gradient start, brand surfaces
   forest900: '#002015', // handicap card
   forest800: '#003422', // brand primary, ink
   mint50: '#f6fcf6', // app background, text on dark
@@ -22,40 +25,49 @@ export const palette = {
 export const forest = (alpha: number) => `rgba(0, 52, 34, ${alpha})`
 export const mint = (alpha: number) => `rgba(246, 252, 246, ${alpha})`
 
-export const color = {
-  bg: palette.mint50,
-  surface: palette.white,
-  surfaceInverse: palette.forest800,
-  surfaceInverseDeep: palette.forest900,
-  surfaceSunken: forest(0.04), // inner panel on a card
-  surfaceMuted: forest(0.08), // stat tile, segmented track
+/** Green (#34a853) at a given opacity: hairlines on glass. */
+export const green = (alpha: number) => `rgba(52, 168, 83, ${alpha})`
 
-  text: palette.forest800,
-  textSecondary: forest(0.6),
-  textTertiary: forest(0.4),
-  textPlaceholder: palette.slate500,
+/** Dark theme from the Home redesign (Figma 131:256). Names stay semantic, so components needed no changes to switch. */
+export const color = {
+  bg: palette.ink950,
+  surface: palette.ink900,
+  surfaceInverse: palette.forest700, // brand-green block: header, featured tile, auth
+  surfaceInverseDeep: mint(0.1), // glass card on the header (handicap, rewards and hole cards)
+  surfaceSunken: mint(0.04), // inner panel on a card
+  surfaceMuted: mint(0.08), // stat tile, segmented track
+  glass: mint(0.08), // quick action tile
+  glassBorder: mint(0.1),
+  tabBar: 'rgba(30, 41, 37, 0.96)', // mint 0.1 over the background; solid because RN has no backdrop blur
+  tabActive: mint(0.13),
+
+  text: palette.mint50,
+  textSecondary: mint(0.6),
+  textTertiary: mint(0.4),
+  textPlaceholder: mint(0.4),
   textInverse: palette.mint50,
   textAccent: palette.neon500,
   textLink: palette.green500,
   textInfo: palette.blue500,
 
-  border: forest(0.1),
-  divider: forest(0.08),
-  tabBarBorder: palette.sage300,
-  handle: palette.grey300,
-  overlay: 'rgba(0, 0, 0, 0.28)',
+  border: mint(0.1),
+  borderAccent: green(0.2), // handicap card
+  divider: mint(0.08),
+  tabBarBorder: green(0.1),
+  handle: mint(0.2),
+  overlay: 'rgba(0, 0, 0, 0.6)',
 
-  primary: palette.forest800,
+  primary: palette.green500,
   onPrimary: palette.mint50,
   accent: palette.neon500,
-  selected: palette.green500, // chosen score, putts or penalty; pair with `text` (4.6:1), not mint (2.9:1)
+  selected: palette.green500, // chosen score, putts or penalty
   success: palette.green500,
   info: palette.blue500,
-  danger: '#c0392b', // not in Figma yet: destructive actions
-  warning: '#b07a1e', // not in Figma yet: bogey marks, provisional tags
-  warningSurface: '#fff3d6',
+  danger: '#ff6b5e', // not in Figma yet: destructive actions
+  warning: '#f2c230', // not in Figma yet: bogey marks, provisional tags
+  warningSurface: 'rgba(242, 194, 48, 0.12)',
 
-  glassOnDark: 'rgba(236, 255, 237, 0.08)', // stat tile on the handicap card
+  glassOnDark: mint(0.08), // stat tile on the handicap card
   glassOnPhoto: mint(0.08), // stat tile over a photo
 } as const
 
@@ -86,9 +98,9 @@ export const radius = {
 
 /** Box shadows from the Figma effect styles (RN ≥0.76 supports spread in boxShadow). */
 export const shadow = {
-  button: '0px 16px 12px -16px rgba(0, 52, 34, 0.5)',
+  button: '0px 16px 12px -16px rgba(0, 0, 0, 0.5)',
   card: '0px 16px 24px -24px rgba(0, 52, 34, 0.5)',
-  header: '0px 24px 28px -20px rgba(0, 52, 34, 0.6)',
+  header: '0px 24px 28px -20px rgba(0, 0, 0, 0.6)',
 } as const
 
 export const size = {
@@ -120,12 +132,20 @@ export const tee = {
   red: '#e0463a',
 } as const
 
-/** Tier program colours (spec 7). Birdie's ring is the brand neon, as the spec asks. Not in Figma yet. */
+/** Tier colours, matched to the tier badge artwork from the Home redesign. */
 export const tierColor = {
-  par: palette.slate500,
-  birdie: palette.neon500,
-  eagle: '#c99a2e',
-  albatross: '#7b5cd6',
+  par: '#3fbf4f',
+  birdie: '#3f8fe0',
+  eagle: '#f0901e',
+  albatross: '#9a5ee0',
+} as const
+
+/** Badge pill background per tier: [light, dark] for a top-down gradient. Birdie's is from Figma; the rest follow its recipe. */
+export const tierPill = {
+  par: ['#5fcf6c', '#0e6b2a'],
+  birdie: ['#74b9d9', '#002f6e'],
+  eagle: ['#f5b25a', '#8a3d05'],
+  albatross: ['#b48ae8', '#3d1a78'],
 } as const
 
 /** Motion: durations in ms, the press-down scale and the gap between staggered entrances. Keep it subtle. */

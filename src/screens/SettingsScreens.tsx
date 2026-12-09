@@ -29,7 +29,7 @@ export function ProfileScreen({ navigation }: ScreenProps<'Profile'>) {
       <AvatarEditor name={user.name} photo={user.photo} tint={user.tint} onPhoto={photo => updateMe(setState, { photo })} onTint={tint => updateMe(setState, { tint })} />
       <View style={{ alignItems: 'center', gap: space.sm }}>
         <Text variant="title">{user.name}</Text>
-        <TierBadge tier={playerTier(user.id, state).tier} />
+        <TierBadge tier={playerTier(user.id, state).tier} align="center" />
         <Text variant="caption" color="textSecondary">{profile.email}</Text>
       </View>
       <Card style={{ gap: space.lg }}>

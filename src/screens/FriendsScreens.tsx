@@ -86,7 +86,7 @@ export function FriendScreen({ route, navigation }: ScreenProps<'Friend'>) {
     <Screen header={<TopBar title={friend.name} onBack={navigation.goBack} />}>
       <View style={{ alignItems: 'center', gap: space.sm }}>
         <TierRing tier={tier}><Avatar name={friend.name} photo={friend.photo} tint={friend.tint} /></TierRing>
-        <TierBadge tier={tier} size="sm" />
+        <TierBadge tier={tier} size="sm" align="center" />
         <Text variant="displaySm">{fmtIndex(friend.index)}</Text>
         <Text variant="caption" color="textSecondary">Handicap index</Text>
       </View>

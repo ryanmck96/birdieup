@@ -177,10 +177,10 @@ const s = StyleSheet.create({
   rowDivider: { borderBottomWidth: 1, borderBottomColor: color.divider },
   overlay: { flex: 1, backgroundColor: color.overlay, justifyContent: 'flex-end' },
   sheet: {
-    backgroundColor: color.bg, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl,
+    backgroundColor: color.surface, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, borderWidth: 1, borderBottomWidth: 0, borderColor: color.border,
     paddingTop: space.md, paddingHorizontal: space.lg, gap: space.xl,
   },
-  handle: { alignSelf: 'center', width: 49, height: 4, borderRadius: radius.pill, backgroundColor: palette.grey300 },
+  handle: { alignSelf: 'center', width: 49, height: 4, borderRadius: radius.pill, backgroundColor: color.handle },
   sheetHeader: { flexDirection: 'row', alignItems: 'center' },
   sheetHeaderSide: { width: 40 },
   topBar: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: size.screenGutter, paddingBottom: space.md, backgroundColor: color.bg },

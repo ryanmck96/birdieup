@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { color, radius, shadow, size, space } from '../theme'
 import {
   Avatar, BottomSheet, Button, Card, CommentBubble, Dot, Icon, IconButton, Panel, PenaltyPicker, PuttPicker, ScoreMark, ScorePicker,
-  Screen, StatRow, Tag, Text, TextField, Topo, TopBar,
+  HeaderBackdrop, Screen, StatRow, Tag, Text, TextField, Topo, TopBar,
 } from '../components'
 import { deleteRound, uid, updateRound, useStore, type Round } from '../store'
 import {
@@ -51,7 +51,7 @@ export function RoundScreen({ route, navigation }: ScreenProps<'Round'>) {
   return (
     <View style={{ flex: 1, backgroundColor: color.bg }}>
       <View style={[s.holeHeader, { paddingTop: insets.top + space.sm }]}>
-        <Topo />
+        <HeaderBackdrop />
         <View style={s.headerRow}>
           <IconButton icon="back" label="Leave round, scores are saved" tint={color.textInverse} onPress={navigation.goBack} />
           <Text variant="title" color="textInverse" numberOfLines={1} style={{ flex: 1, textAlign: 'center' }}>{meta?.name}</Text>
@@ -314,7 +314,7 @@ export function RoundDetailScreen({ route, navigation }: ScreenProps<'RoundDetai
 
 const s = StyleSheet.create({
   holeHeader: {
-    backgroundColor: color.surfaceInverse, borderBottomLeftRadius: radius.xxl, borderBottomRightRadius: radius.xxl,
+    backgroundColor: color.bg, borderBottomLeftRadius: radius.xxl, borderBottomRightRadius: radius.xxl,
     paddingHorizontal: space.lg, paddingBottom: space.lg, gap: space.md, overflow: 'hidden', boxShadow: shadow.header, zIndex: 2,
   },
   headerRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.sm, paddingVertical: space.sm },

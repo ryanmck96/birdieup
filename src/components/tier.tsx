@@ -1,21 +1,30 @@
 // Tier program UI (spec 7.3: tier badge and progress bar on the profile and leaderboard).
 import { useEffect, useRef, type ReactNode } from 'react'
 import { AccessibilityInfo, Animated, Easing, Pressable, StyleSheet, View } from 'react-native'
-import { color, motion, radius, space, tierColor } from '../theme'
+import { LinearGradient } from 'expo-linear-gradient'
+import { Image } from 'expo-image'
+import { color, motion, radius, space, tierColor, tierPill } from '../theme'
+import { images } from '../assets'
 import { fmtDate } from '../domain'
 import type { Tier, TierStatus } from '../tiers'
 import { Icon, Text } from './primitives'
 import { Card } from './surfaces'
 
-/** Pill with the tier's colour dot and name. */
-export function TierBadge({ tier, size = 'md' }: { tier: Tier; size?: 'sm' | 'md' }) {
+const tierArt = { par: images.tierPar, birdie: images.tierBirdie, eagle: images.tierEagle, albatross: images.tierAlbatross } as const
+
+/** Glossy tier pill: the tier's badge artwork and name on its own colour (Figma 131:885). Pass `onPress` to make it a button. */
+export function TierBadge({ tier, size = 'md', onPress, align = 'flex-start' }: { tier: Tier; size?: 'sm' | 'md'; onPress?: () => void; align?: 'flex-start' | 'center' | 'flex-end' }) {
   const sm = size === 'sm'
-  return (
-    <View style={[s.badge, sm && s.badgeSm, { borderColor: tierColor[tier.id] }]} accessibilityLabel={`${tier.name} tier`}>
-      <View style={[s.dot, sm && s.dotSm, { backgroundColor: tierColor[tier.id] }]} />
-      <Text variant={sm ? 'micro' : 'captionStrong'}>{tier.name}</Text>
-    </View>
+  const body = (
+    <LinearGradient colors={tierPill[tier.id]} start={{ x: 0.5, y: 0 }} end={{ x: 0.5, y: 1 }} style={[s.badge, sm && s.badgeSm]}>
+      <Image source={tierArt[tier.id]} contentFit="contain" style={sm ? { width: 11, height: 13 } : { width: 16, height: 18 }} />
+      <Text variant={sm ? 'micro' : 'labelMedium'} color="textInverse">{tier.name}</Text>
+    </LinearGradient>
   )
+  return onPress
+    ? <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${tier.name} tier. Open tier details`} hitSlop={6}
+        style={({ pressed }) => [{ alignSelf: align }, pressed && { opacity: 0.8 }]}>{body}</Pressable>
+    : <View accessible accessibilityLabel={`${tier.name} tier`} style={{ alignSelf: align }}>{body}</View>
 }
 
 /** Coloured ring around an avatar from Birdie up (spec 7.1: Birdie's "tier ring"). Par shows the avatar as it is. */
@@ -99,8 +108,8 @@ export function TierStrip({ status, onPress }: { status: TierStatus; onPress: ()
 const s = StyleSheet.create({
   strip: { flexDirection: 'row', alignItems: 'center', gap: space.md, backgroundColor: color.glassOnDark, borderRadius: radius.md, paddingHorizontal: space.lg, paddingVertical: space.md },
   trackDark: { height: 4, backgroundColor: 'rgba(246, 252, 246, 0.12)' },
-  badge: { flexDirection: 'row', alignItems: 'center', gap: space.xs, alignSelf: 'flex-start', borderWidth: 1.5, borderRadius: radius.pill, paddingHorizontal: space.md, paddingVertical: space.xxs, backgroundColor: color.surface },
-  badgeSm: { gap: space.xxs, borderWidth: 1, paddingHorizontal: space.xs, paddingVertical: 1 },
+  badge: { flexDirection: 'row', alignItems: 'center', gap: space.sm, borderWidth: 1, borderColor: 'rgba(255, 255, 255, 0.1)', borderRadius: radius.pill, paddingHorizontal: space.sm, paddingVertical: space.xxs, overflow: 'hidden' },
+  badgeSm: { gap: space.xxs, paddingHorizontal: space.xs, paddingVertical: 2 },
   dot: { width: 10, height: 10, borderRadius: 5 },
   dotSm: { width: 6, height: 6, borderRadius: 3 },
   track: { height: 8, borderRadius: radius.pill, backgroundColor: color.surfaceMuted, overflow: 'hidden' },

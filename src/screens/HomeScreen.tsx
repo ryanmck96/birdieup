@@ -3,7 +3,7 @@
 import { useRef, useState } from 'react'
 import { Animated, Share, View, type ScrollViewInstance, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native'
 import { color, space, size } from '../theme'
-import { AppHeader, Button, EmptyState, FadeIn, LinkButton, PromoCard, QuickActions, SectionHeader, Text, TierStrip, type QuickAction } from '../components'
+import { AppHeader, Button, EmptyState, FadeIn, LinkButton, PromoCard, QuickActions, SectionHeader, Text, TierBadge, type QuickAction } from '../components'
 import { today, useStore } from '../store'
 import { courseById, fmtIndex, me, monthKey, monthlyLeaderboard, playedRounds, playerStats, playerTier } from '../domain'
 import { tierTips } from '../tiers'
@@ -18,6 +18,8 @@ import type { TabParams } from '../navigation'
 const FEED_PREVIEW = 4
 
 const ordinal = (n: number) => `${n}${['th', 'st', 'nd', 'rd'][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] ?? 'th'}`
+
+const greetingFor = (d: Date) => (d.getHours() < 12 ? 'Good morning' : d.getHours() < 18 ? 'Good afternoon' : 'Good evening')
 
 const INVITE = "I'm tracking my golf on BirdieUp. Join me so we can compare rounds and take each other on."
 
@@ -44,10 +46,10 @@ export function HomeScreen({ navigation }: BottomTabScreenProps<TabParams, 'Home
 
   // Account nudges come first while they're relevant, then the everyday actions.
   const actions: QuickAction[] = [
-    { key: 'play', title: 'Play a round', detail: 'Score it hole by hole', icon: 'tabPlay', featured: true, onPress: () => openPlay() },
+    { key: 'play', title: 'Play a round', detail: 'Score it hole by hole', icon: 'tabPlay', onPress: () => openPlay() },
+    { key: 'comp', title: 'Tournaments', detail: 'Create or join a competition', icon: 'trophy', onPress: () => root?.navigate('CreateTournament') },
     !user.photo && { key: 'photo', title: 'Add a photo', detail: 'So your mates know it is you', icon: 'user', onPress: () => root?.navigate('Profile') },
     state.profile.goalIndex == null && { key: 'goal', title: 'Set a goal', detail: 'Pick a handicap to aim for', icon: 'tabStats', onPress: () => root?.navigate('Profile') },
-    { key: 'comp', title: 'Create a competition', detail: 'Run a society day or club event', icon: 'tabRewards', onPress: () => root?.navigate('CreateTournament') },
     { key: 'friend', title: 'Add a friend', detail: 'Compare rounds head to head', icon: 'tabFriends', onPress: () => navigation.navigate('Friends') },
     { key: 'calc', title: 'Handicap calculator', detail: 'What you need to shoot', icon: 'scorecard', onPress: () => root?.navigate('Calculator') },
   ].filter(Boolean) as QuickAction[]
@@ -71,7 +73,7 @@ export function HomeScreen({ navigation }: BottomTabScreenProps<TabParams, 'Home
       <Animated.ScrollView ref={scroller} onScroll={onScroll} scrollEventThrottle={16}
         onScrollEndDrag={e => { if (!e.nativeEvent.velocity?.y) settle(e) }} onMomentumScrollEnd={settle}
         scrollIndicatorInsets={{ top: header.height }}
-        contentContainerStyle={{ paddingHorizontal: size.screenGutter, paddingTop: header.height + space.xxl, paddingBottom: TAB_BAR_SPACE, gap: space.xxl }}>
+        contentContainerStyle={{ paddingHorizontal: size.screenGutter, paddingTop: header.height + space.md, paddingBottom: TAB_BAR_SPACE, gap: space.xxl }}>
         {live && (
           <Button label={`Resume round · ${courseById(state, live.courseId)?.name ?? ''}`} onPress={() => root?.navigate('Round', { id: live.id })} />
         )}
@@ -109,17 +111,18 @@ export function HomeScreen({ navigation }: BottomTabScreenProps<TabParams, 'Home
       <AppHeader
         scrollY={scrollY}
         onMeasure={setHeader}
+        greeting={`${greetingFor(now)}, ${user.name.split(' ')[0]}`}
+        member={state.profile.memberNo ? { label: `${memberPrefix(state.profile.handicapBody)} No`, value: state.profile.memberNo } : undefined}
         photo={user.photo}
         onProfile={() => root?.navigate('Profile')}
         handicap={{
           index: fmtIndex(user.index),
-          member: state.profile.memberNo ? { label: `${memberPrefix(state.profile.handicapBody)} No`, value: state.profile.memberNo } : undefined,
           club: state.profile.club,
           rounds: stats.played,
           best: stats.best ?? '–',
           avg: stats.avg ?? '–',
+          badge: <TierBadge tier={tier.tier} align="flex-end" onPress={() => root?.navigate('Tier')} />,
         }}
-        footer={<TierStrip status={tier} onPress={() => root?.navigate('Tier')} />}
       />
     </View>
   )
