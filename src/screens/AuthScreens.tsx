@@ -9,6 +9,7 @@ import { updateMe, updateProfile, useStore } from '../store'
 import { me } from '../domain'
 import { isEmail } from '../signup'
 import { notify } from './shared'
+import { DevUsers } from './DevUsers'
 import type { ScreenProps } from '../navigation'
 
 /** Dark brand backdrop, logo, headline and a mint sheet pinned to the bottom. */
@@ -54,6 +55,7 @@ export function WelcomeScreen({ navigation }: ScreenProps<'Welcome'>) {
       <Button label="Sign in with Google" variant="secondary" icon="google" onPress={comingSoon} />
       <View style={{ marginVertical: space.xs }}><WaveDivider label="or" /></View>
       <Button label="Create an account" variant="secondary" onPress={() => navigation.navigate('SignUp')} />
+      {__DEV__ && <LinkButton label="Test users" tone="textSecondary" onPress={() => navigation.navigate('Login')} />}
     </AuthLayout>
   )
 }
@@ -89,6 +91,7 @@ export function LoginScreen({ navigation }: ScreenProps<'Login'>) {
       <WaveDivider label="or" />
       <Button label="Sign in with Google" variant="secondary" icon="google" onPress={comingSoon} />
       <LinkButton label="New here? Create an account" tone="text" onPress={() => navigation.navigate('SignUp')} />
+      {__DEV__ && <DevUsers />}
     </AuthLayout>
   )
 }

@@ -8,6 +8,7 @@ import { initialState, uid, updateMe, updateProfile, useStore, type CourseRecord
 import { fmtIndex, me, playerTier } from '../domain'
 import { HANDICAP_BODIES, memberPrefix, parseIndex, parsePhone, USUAL_TEES, type HandicapBody } from '../signup'
 import { AvatarEditor } from './ProfileFields'
+import { DevUsers } from './DevUsers'
 import { isTestRound, makeTestRounds } from '../testRounds'
 import { confirm, notify } from './shared'
 import type { ScreenProps } from '../navigation'
@@ -62,6 +63,7 @@ export function ProfileScreen({ navigation }: ScreenProps<'Profile'>) {
           </>
         )}
       </Card>
+      {__DEV__ && <DevUsers />}
       {__DEV__ && <TestRounds />}
       <Button variant="secondary" label="Sign out" onPress={() => updateProfile(setState, { signedIn: false })} />
       <Button variant="danger" label="Delete all data on this phone" onPress={() => confirm('Delete every round, competition and friend on this phone?', () => setState(initialState))} />

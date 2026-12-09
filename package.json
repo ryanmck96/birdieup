@@ -9,7 +9,7 @@
     "android": "expo start --android",
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
-    "test": "node --experimental-strip-types --test src/scoring.test.ts src/golfApi.test.ts src/signup.test.ts src/testRounds.test.ts src/autoHandicap.test.ts src/tiers.test.ts"
+    "test": "node --experimental-strip-types --test src/scoring.test.ts src/golfApi.test.ts src/signup.test.ts src/testRounds.test.ts src/autoHandicap.test.ts src/tiers.test.ts src/devUsers.test.ts"
   },
   "dependencies": {
     "@react-native-async-storage/async-storage": "2.2.0",

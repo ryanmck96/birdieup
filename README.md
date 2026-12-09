@@ -81,6 +81,19 @@ How it behaves:
 
 The key is bundled into the app, so before release these calls need to go through the backend.
 
+### Test users (development builds only)
+
+Profile and the sign-in screen (reach it from "Test users" on the splash) have a button for each tier. Each loads a ready-made account with finished rounds over the last 3 months, from `src/devUsers.ts`:
+
+| User | Rounds | Courses | Typical XP |
+|---|---|---|---|
+| Pat Par | 4 | 2 | 80 |
+| Bea Birdie | 13 | 4 | 250 |
+| Ed Eagle | 26 | 16 | 455 |
+| Al Albatross | 40 | 40 | 815 |
+
+A test user replaces everything on the phone. The real account is saved first and a "Back to …" button restores it. None of this appears in release builds.
+
 ### Known gaps
 
 - No courses are built in: they come from course search or are added by hand.
