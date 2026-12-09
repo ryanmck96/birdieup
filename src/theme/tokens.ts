@@ -119,3 +119,11 @@ export const tee = {
   yellow: '#f2c230',
   red: '#e0463a',
 } as const
+
+/** Tier program colours (spec 7). Birdie's ring is the brand neon, as the spec asks. Not in Figma yet. */
+export const tierColor = {
+  par: palette.slate500,
+  birdie: palette.neon500,
+  eagle: '#c99a2e',
+  albatross: '#7b5cd6',
+} as const

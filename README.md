@@ -31,6 +31,7 @@ An iOS/Android app built with Expo (React Native + TypeScript), styled from the 
 - **Rounds**: solo or group, stroke play or Stableford, scored hole by hole. Strokes are given per hole from the WHS playing handicap (halved for 9 holes), and there is a live leaderboard, a scorecard, comments and partner verification.
 - **Tournaments**: a leaderboard with countback (last 9, 6, 3, 1). Scores show as provisional, verified or under review. Results export as CSV.
 - **Rewards**: a monthly points leaderboard (25, 18, 15, …). Only verified competition rounds count.
+- **Tiers**: Par, Birdie, Eagle and Albatross from Tier XP earned over a rolling 3 months: 5 per round, 10 per new course, 10 for firsts (birdie, eagle, hole in one), personal bests and each whole-number handicap drop, and 15 for every 4 weeks in a row with a round. Thresholds are 100, 300 and 600 XP, a first guess to tune with real activity. The Stats tab shows progress, recent XP and a warning 14 days before expiring XP would drop a tier. Logic is in `src/tiers.ts`.
 - **Stats and friends**: an estimated WHS index (best 8 of the last 20) that becomes the player's handicap automatically unless they have an official one, a differential trend, badges, head to head, and a handicap calculator.
 
 ## Code layout
@@ -85,6 +86,7 @@ The key is bundled into the app, so before release these calls need to go throug
 - No courses are built in: they come from course search or are added by hand.
 - There is no backend: online accounts, friend invites, round photos and password reset are not built.
 - Match play is not built.
+- Tier XP is worked out on the phone, so it can be faked, and friends' tiers only count rounds saved on your phone. Verified-round, competition, invite and attestation XP, and the tier perks, need the shared database.
 
 ```bash
 npm install

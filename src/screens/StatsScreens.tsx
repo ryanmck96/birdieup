@@ -2,10 +2,11 @@
 import { useState } from 'react'
 import { View } from 'react-native'
 import { color, radius, space } from '../theme'
-import { Button, Card, ListRow, Location, Screen, SegmentedControl, StatRow, Text, TextField, TopBar } from '../components'
+import { Button, Card, ListRow, Location, Screen, SegmentedControl, StatRow, Text, TextField, TierCard, TopBar } from '../components'
 import { isAutoHandicap } from '../autoHandicap'
 import { useStore } from '../store'
-import { badges, fmtDate, fmtIndex, me, playerStats, rated } from '../domain'
+import { badges, fmtDate, fmtIndex, me, playerStats, playerTier, rated } from '../domain'
+import { STREAK_WEEKS, XP } from '../tiers'
 import { courseHandicap, differential, parTotal, roundsCounted, scoreForDifferential } from '../scoring'
 import { DataTable, TAB_BAR_SPACE } from './shared'
 import { CoursePickerField } from './PlayFlow'
@@ -18,9 +19,11 @@ export function StatsScreen({ navigation }: BottomTabScreenProps<TabParams, 'Sta
   const st = playerStats(user.id, state)
   const earned = badges(st)
   const auto = isAutoHandicap(state.profile)
+  const tier = playerTier(user.id, state)
 
   return (
     <Screen header={<TopBar title="Your stats" />} bottomInset={TAB_BAR_SPACE}>
+      <TierCard status={tier} />
       <StatRow stats={[
         { label: 'Rounds', value: st.played },
         { label: 'Best', value: st.best ?? '–' },
@@ -67,6 +70,20 @@ export function StatsScreen({ navigation }: BottomTabScreenProps<TabParams, 'Sta
               ))}
             </View>
           : <Text variant="bodySm" color="textSecondary">Nothing yet. Birdies, eagles and playing to your handicap all earn badges.</Text>}
+      </View>
+
+      <View style={{ gap: space.md }}>
+        <Text variant="heading">Recent XP</Text>
+        {tier.recent.length === 0 && <Text variant="bodySm" color="textSecondary">Finish a round to earn your first XP.</Text>}
+        <View>
+          {tier.recent.slice(0, 6).map((e, i, arr) => (
+            <ListRow key={`${e.roundId}-${e.label}`} title={e.label} subtitle={`${fmtDate(e.date)} · counts until ${fmtDate(e.expires)}`}
+              trailing={<Text variant="label">+{e.xp}</Text>} divider={i < arr.length - 1} />
+          ))}
+        </View>
+        <Text variant="caption" color="textSecondary">
+          Earn XP for every round ({XP.round}), each new course ({XP.newCourse}), firsts such as your first birdie, personal bests and handicap drops ({XP.milestone}), and every {STREAK_WEEKS} weeks in a row with a round ({XP.streak}). XP counts for 3 months. Competitions and verified rounds will earn more once they arrive.
+        </Text>
       </View>
 
       <View style={{ gap: space.md }}>

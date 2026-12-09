@@ -2,10 +2,10 @@
 import { useState } from 'react'
 import { View } from 'react-native'
 import { space } from '../theme'
-import { Button, Card, ChoiceChips, Screen, SegmentedControl, Text, TextField, TopBar } from '../components'
+import { Button, Card, ChoiceChips, Screen, SegmentedControl, Text, TextField, TierBadge, TopBar } from '../components'
 import { isAutoHandicap } from '../autoHandicap'
 import { initialState, uid, updateMe, updateProfile, useStore, type CourseRecord, type Tee } from '../store'
-import { fmtIndex, me } from '../domain'
+import { fmtIndex, me, playerTier } from '../domain'
 import { HANDICAP_BODIES, memberPrefix, parseIndex, parsePhone, USUAL_TEES, type HandicapBody } from '../signup'
 import { AvatarEditor } from './ProfileFields'
 import { isTestRound, makeTestRounds } from '../testRounds'
@@ -28,6 +28,7 @@ export function ProfileScreen({ navigation }: ScreenProps<'Profile'>) {
       <AvatarEditor name={user.name} photo={user.photo} tint={user.tint} onPhoto={photo => updateMe(setState, { photo })} onTint={tint => updateMe(setState, { tint })} />
       <View style={{ alignItems: 'center', gap: space.sm }}>
         <Text variant="title">{user.name}</Text>
+        <TierBadge tier={playerTier(user.id, state).tier} />
         <Text variant="caption" color="textSecondary">{profile.email}</Text>
       </View>
       <Card style={{ gap: space.lg }}>

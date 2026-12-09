@@ -2,9 +2,9 @@
 import { useState } from 'react'
 import { View } from 'react-native'
 import { space } from '../theme'
-import { Avatar, Button, Card, ListRow, Screen, StatRow, Text, TextField, TopBar } from '../components'
+import { Avatar, Button, Card, ListRow, Screen, StatRow, Text, TextField, TierBadge, TierRing, TopBar } from '../components'
 import { addPlayer, useStore } from '../store'
-import { fmtDate, fmtIndex, headToHead, me, playerById, playerStats, roundCourse, roundStats } from '../domain'
+import { fmtDate, fmtIndex, headToHead, me, playerById, playerStats, playerTier, roundCourse, roundStats } from '../domain'
 import { DataTable, TAB_BAR_SPACE } from './shared'
 import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs'
 import type { ScreenProps, TabParams } from '../navigation'
@@ -15,7 +15,7 @@ export function FriendsScreen({ navigation }: BottomTabScreenProps<TabParams, 'F
   const [idx, setIdx] = useState('')
   const user = me(state)
   const rows = state.players
-    .map(p => ({ p, st: playerStats(p.id, state) }))
+    .map(p => ({ p, st: playerStats(p.id, state), tier: playerTier(p.id, state).tier }))
     .sort((a, b) => (a.st.best ?? 999) - (b.st.best ?? 999))
   const add = () => {
     if (!name.trim()) return
@@ -27,13 +27,18 @@ export function FriendsScreen({ navigation }: BottomTabScreenProps<TabParams, 'F
     <Screen header={<TopBar title="Friends" />} bottomInset={TAB_BAR_SPACE}>
       <View style={{ gap: space.md }}>
         <Text variant="heading">Leaderboard</Text>
-        <Text variant="caption" color="textSecondary">Just for bragging rights. Ranked by lowest round.</Text>
+        <Text variant="caption" color="textSecondary">Just for bragging rights. Ranked by lowest round. Friends' tiers only count rounds saved on this phone.</Text>
         <DataTable rows={rows} rowKey={r => r.p.id} highlightFirst columns={[
           { key: 'pos', title: '#', flex: 0.4, render: (_, i) => i + 1 },
           { key: 'name', title: 'Player', flex: 2.6, render: r => (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
-              <Avatar name={r.p.name} photo={r.p.photo} tint={r.p.tint} size="sm" tone={r.p.id === user.id ? 'info' : 'primary'} />
-              <Text variant="labelMedium" numberOfLines={1} style={{ flexShrink: 1 }}>{r.p.name}</Text>
+              <TierRing tier={r.tier} width={1.5}>
+                <Avatar name={r.p.name} photo={r.p.photo} tint={r.p.tint} size="sm" tone={r.p.id === user.id ? 'info' : 'primary'} />
+              </TierRing>
+              <View style={{ flexShrink: 1, gap: 2 }}>
+                <Text variant="labelMedium" numberOfLines={1}>{r.p.name}</Text>
+                <Text variant="micro" color="textSecondary">{r.tier.name}</Text>
+              </View>
             </View>
           ) },
           { key: 'hi', title: 'HI', align: 'center', flex: 0.8, render: r => fmtIndex(r.p.index) },
@@ -73,13 +78,15 @@ export function FriendScreen({ route, navigation }: ScreenProps<'Friend'>) {
   const friend = playerById(state, route.params.id)
   const user = me(state)
   const st = playerStats(friend.id, state)
+  const tier = playerTier(friend.id, state).tier
   const h = headToHead(user.id, friend.id, state)
   const history = state.rounds.filter(r => r.complete && r.playerIds.includes(friend.id)).sort((a, b) => b.date.localeCompare(a.date))
 
   return (
     <Screen header={<TopBar title={friend.name} onBack={navigation.goBack} />}>
       <View style={{ alignItems: 'center', gap: space.sm }}>
-        <Avatar name={friend.name} />
+        <TierRing tier={tier}><Avatar name={friend.name} photo={friend.photo} tint={friend.tint} /></TierRing>
+        <TierBadge tier={tier} size="sm" />
         <Text variant="displaySm">{fmtIndex(friend.index)}</Text>
         <Text variant="caption" color="textSecondary">Handicap index</Text>
       </View>

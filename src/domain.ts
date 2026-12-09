@@ -4,6 +4,7 @@ import {
   type Course, type Format, type PlayerResult,
 } from './scoring'
 import { penaltyStrokes } from './penalties'
+import { tierStatus, type PlayedRound } from './tiers'
 import type { CourseRecord, Player, Round, State, Tournament } from './store'
 
 export const fmtLabel = (f: Format) => (f === 'stableford' ? 'Stableford' : 'Stroke play')
@@ -169,6 +170,36 @@ export function badges(st: ReturnType<typeof playerStats>): { icon: string; labe
     st.played >= 10 ? { icon: '🏌️', label: '10 rounds logged' } : null,
   ].filter(Boolean) as { icon: string; label: string }[]
 }
+
+// ---------- tier program ----------
+
+/** A player's finished rounds in the shape tiers.ts needs, with their handicap index after each. */
+export function playedRounds(pid: string, s: State): PlayedRound[] {
+  const diffs: number[] = []
+  return s.rounds
+    .filter(r => r.complete && r.playerIds.includes(pid))
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .flatMap(r => {
+      const course = roundCourse(s, r)
+      if (!course) return []
+      const scores = r.scores[pid] ?? []
+      const full = r.holes.length === 18 && r.holes.every(h => holeDone(r, pid, h))
+      let gross18: number | null = null
+      if (full) {
+        const res = playerResult(scores, playingHandicap(r.handicaps[pid] ?? 0, course, 18), course, undefined, r.pickups?.[pid])
+        diffs.push(differential(res.handicapGross, course))
+        if (!res.pickedUp) gross18 = res.gross
+      }
+      return [{
+        id: r.id, date: r.date, courseId: course.id, courseName: course.name,
+        holes: r.holes.map(h => ({ score: scores[h] ?? null, par: course.par[h] })),
+        gross18, indexAfter: handicapIndex(diffs),
+      }]
+    })
+}
+
+/** Tier for any player, from the rounds on this phone. Friends' tiers are only complete once rounds are shared. */
+export const playerTier = (pid: string, s: State, on = new Date().toISOString().slice(0, 10)) => tierStatus(playedRounds(pid, s), on)
 
 // ---------- tournaments ----------
 
