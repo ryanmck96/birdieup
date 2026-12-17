@@ -90,5 +90,7 @@ export function makeDevUser(tier: TierId, today: string): State {
     recentCourseIds: courses.slice(0, 3).map(c => c.id),
     rounds,
     tournaments: [],
+    prizes: [],
+    claims: [],
   }
 }

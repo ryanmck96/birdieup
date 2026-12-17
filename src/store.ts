@@ -89,6 +89,25 @@ export interface Tournament {
   roundIds: string[]
 }
 
+export interface MonthPrize {
+  id: string
+  month: string // YYYY-MM
+  position: number // finishing position this prize is for (1 = winner)
+  title: string // e.g. 'A£25 American Golf voucher'
+  sponsor?: string // partner funding the prize, shown to the whole leaderboard
+}
+
+export type ClaimStatus = 'pending' | 'fulfilled'
+
+export interface RewardClaim {
+  id: string
+  prizeId: string
+  playerId: string
+  at: number // when the player claimed it
+  code: string // redemption / voucher code
+  status: ClaimStatus
+}
+
 export interface State {
   profile: Profile
   players: Player[]
@@ -96,6 +115,8 @@ export interface State {
   recentCourseIds: string[]
   rounds: Round[]
   tournaments: Tournament[]
+  prizes: MonthPrize[]
+  claims: RewardClaim[]
 }
 
 export const uid = () => Math.random().toString(36).slice(2, 10)
@@ -123,6 +144,8 @@ export const initialState: State = {
   recentCourseIds: [],
   rounds: [],
   tournaments: [],
+  prizes: [],
+  claims: [],
 }
 
 const KEY = 'birdieup:v2'
@@ -184,3 +207,15 @@ export function deleteRound(set: Setter, id: string) {
     tournaments: s.tournaments.map(t => ({ ...t, roundIds: t.roundIds.filter(x => x !== id) })),
   }))
 }
+
+// ---------- rewards (monthly prizes + claims) ----------
+
+/** Replace all prizes for a month with the given set (empty titles are dropped by the caller). */
+export const saveMonthPrizes = (set: Setter, month: string, prizes: Omit<MonthPrize, 'id' | 'month'>[]) =>
+  set(s => ({ ...s, prizes: [...s.prizes.filter(p => p.month !== month), ...prizes.map(p => ({ ...p, id: uid(), month }))] }))
+
+/** Record a player's claim for a prize, with its redemption code. No-op if already claimed. */
+export const claimPrize = (set: Setter, prizeId: string, playerId: string, code: string) =>
+  set(s => (s.claims.some(c => c.prizeId === prizeId && c.playerId === playerId)
+    ? s
+    : { ...s, claims: [...s.claims, { id: uid(), prizeId, playerId, at: Date.now(), code, status: 'pending' as ClaimStatus }] }))

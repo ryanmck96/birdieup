@@ -5,7 +5,8 @@ import {
 } from './scoring'
 import { penaltyStrokes } from './penalties'
 import { tierStatus, type PlayedRound } from './tiers'
-import type { CourseRecord, Player, Round, State, Tournament } from './store'
+import type { CourseRecord, MonthPrize, Player, Round, State, Tournament } from './store'
+import { claimForPrize, makeRewardCode, monthClosed, prizesForMonth } from './rewards'
 
 export const fmtLabel = (f: Format) => (f === 'stableford' ? 'Stableford' : 'Stroke play')
 export const toParStr = (n: number) => (n === 0 ? 'E' : n > 0 ? `+${n}` : `${n}`)
@@ -276,4 +277,18 @@ export function headToHead(aId: string, bId: string, s: State) {
     if (!a.res.pickedUp && !b.res.pickedUp) { diffSum += a.res.gross - b.res.gross; compared++ }
   }
   return { played: n, wins, losses, halved, avgDiff: compared ? Math.round((diffSum / compared) * 10) / 10 : null }
+}
+
+// ---------- monthly prizes & claims ----------
+
+export { claimForPrize, makeRewardCode, monthClosed, prizesForMonth }
+
+/** The prize a player can claim for a closed month: they finished in a prize position and haven't claimed it yet. */
+export function claimablePrize(s: State, month: string, playerId: string): MonthPrize | null {
+  if (!monthClosed(month)) return null
+  const rank = monthlyLeaderboard(s, month).findIndex(r => r.player.id === playerId)
+  if (rank < 0) return null
+  const prize = prizesForMonth(s, month).find(p => p.position === rank + 1)
+  if (!prize || claimForPrize(s, prize.id, playerId)) return null
+  return prize
 }

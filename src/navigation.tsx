@@ -12,7 +12,7 @@ import { SignUpScreen } from './screens/SignUpScreen'
 import { HomeScreen } from './screens/HomeScreen'
 import { StatsScreen, CalculatorScreen } from './screens/StatsScreens'
 import { FriendsScreen, FriendScreen } from './screens/FriendsScreens'
-import { RewardsScreen, TournamentScreen, CreateTournamentScreen } from './screens/RewardsScreens'
+import { RewardsScreen, TournamentScreen, CreateTournamentScreen, ManagePrizesScreen, ClaimRewardScreen } from './screens/RewardsScreens'
 import { RoundScreen, RoundDetailScreen } from './screens/RoundScreens'
 import { ProfileScreen, AddCourseScreen } from './screens/SettingsScreens'
 
@@ -27,6 +27,8 @@ export type RootParams = {
   RoundDetail: { id: string }
   Tournament: { id: string }
   CreateTournament: undefined
+  ManagePrizes: { month: string }
+  ClaimReward: { prizeId: string }
   Friend: { id: string }
   Calculator: undefined
   Profile: undefined
@@ -91,6 +93,8 @@ export function RootNavigator() {
               <Stack.Screen name="RoundDetail" component={RoundDetailScreen} />
               <Stack.Screen name="Tournament" component={TournamentScreen} />
               <Stack.Screen name="CreateTournament" component={CreateTournamentScreen} options={{ presentation: 'modal' }} />
+            <Stack.Screen name="ManagePrizes" component={ManagePrizesScreen} options={{ presentation: 'modal' }} />
+            <Stack.Screen name="ClaimReward" component={ClaimRewardScreen} options={{ presentation: 'modal' }} />
               <Stack.Screen name="Friend" component={FriendScreen} />
               <Stack.Screen name="Calculator" component={CalculatorScreen} />
               <Stack.Screen name="Profile" component={ProfileScreen} />

@@ -6,8 +6,8 @@ import { color, radius, space } from '../theme'
 import {
   Avatar, Button, Card, Checkbox, ListRow, Location, Screen, SegmentedControl, StatRow, Tag, Text, TextField, TopBar,
 } from '../components'
-import { addPlayer, today, uid, useStore, type Tournament } from '../store'
-import { POSITION_POINTS, eventLeaderboard, fmtDate, fmtIndex, fmtLabel, me, orNR, monthKey, monthlyLeaderboard, toParStr } from '../domain'
+import { addPlayer, claimPrize, saveMonthPrizes, today, uid, useStore, type Tournament } from '../store'
+import { POSITION_POINTS, claimForPrize, claimablePrize, eventLeaderboard, fmtDate, fmtIndex, fmtLabel, makeRewardCode, me, orNR, monthKey, monthlyLeaderboard, prizesForMonth, toParStr } from '../domain'
 import type { Format } from '../scoring'
 import { CoursePickerField, usePlayFlow } from './PlayFlow'
 import { DataTable, TAB_BAR_SPACE, notify } from './shared'
@@ -21,6 +21,7 @@ const shiftMonth = (key: string, by: number) => {
   return d.toISOString().slice(0, 7)
 }
 const MEDALS = ['🥇', '🥈', '🥉']
+const ordinal = (n: number) => `${n}${['th', 'st', 'nd', 'rd'][(n % 100 - 20) % 10] ?? ['th', 'st', 'nd', 'rd'][n % 100] ?? 'th'}`
 
 export function RewardsScreen({ navigation }: BottomTabScreenProps<TabParams, 'Rewards'>) {
   const [state] = useStore()
@@ -30,6 +31,9 @@ export function RewardsScreen({ navigation }: BottomTabScreenProps<TabParams, 'R
   const myRank = board.findIndex(r => r.player.id === user.id)
   const current = month === monthKey(today())
   const events = state.tournaments.slice().sort((a, b) => b.date.localeCompare(a.date))
+  const prizes = prizesForMonth(state, month)
+  const claimable = claimablePrize(state, month, user.id)
+  const myClaim = prizes.map(p => claimForPrize(state, p.id, user.id)).find(Boolean)
 
   return (
     <Screen header={<TopBar title="Rewards" />} bottomInset={TAB_BAR_SPACE}>
@@ -51,6 +55,37 @@ export function RewardsScreen({ navigation }: BottomTabScreenProps<TabParams, 'R
         <Text variant="caption" color="textInverse" align="center" style={{ opacity: 0.7 }}>
           {current ? 'Leaderboard closes at the end of the month. Top 3 win rewards.' : 'Final standings.'}
         </Text>
+      </View>
+
+      <View style={{ gap: space.md }}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+          <Text variant="heading">Prizes</Text>
+          <Button inline variant="secondary" label="Set prizes" onPress={() => navigation.getParent()?.navigate('ManagePrizes', { month })} />
+        </View>
+        {claimable && (
+          <Card onPress={() => navigation.getParent()?.navigate('ClaimReward', { prizeId: claimable.id })} style={{ backgroundColor: color.surfaceInverseDeep, gap: space.xs }}>
+            <Text variant="label" color="textAccent">You finished {ordinal(myRank + 1)} — claim your prize</Text>
+            <Text variant="title" color="textInverse">{claimable.title}</Text>
+            <Text variant="caption" color="textInverse" style={{ opacity: 0.7 }}>Tap to claim ›</Text>
+          </Card>
+        )}
+        {prizes.length === 0
+          ? <Text variant="bodySm" color="textSecondary">No prizes set for this month yet.{current ? ' Add partner-funded prizes to drive the leaderboard.' : ''}</Text>
+          : <View>
+              {prizes.map((p, i) => (
+                <ListRow key={p.id} title={p.title}
+                  subtitle={p.sponsor ? `${ordinal(p.position)} place · ${p.sponsor}` : `${ordinal(p.position)} place`}
+                  leading={<Text variant="title">{MEDALS[p.position - 1] ?? `#${p.position}`}</Text>}
+                  trailing={claimForPrize(state, p.id, user.id) ? <Tag tone="success" label="Claimed" /> : undefined}
+                  divider={i < prizes.length - 1} />
+              ))}
+            </View>}
+        {myClaim && (
+          <Card style={{ gap: space.xs }}>
+            <Text variant="caption" color="textSecondary">Your reward code</Text>
+            <Text variant="title" color="textAccent">{myClaim.code}</Text>
+          </Card>
+        )}
       </View>
 
       <View style={{ gap: space.md }}>
@@ -199,6 +234,78 @@ export function CreateTournamentScreen({ navigation }: ScreenProps<'CreateTourna
       </View>
       <Button label="Create competition" disabled={ids.length < 2 || !validDate || !course} onPress={create} />
       {ids.length < 2 && <Text variant="caption" color="textSecondary" align="center">Add at least 2 players.</Text>}
+    </Screen>
+  )
+}
+
+export function ManagePrizesScreen({ route, navigation }: ScreenProps<'ManagePrizes'>) {
+  const [state, setState] = useStore()
+  const { month } = route.params
+  const existing = prizesForMonth(state, month)
+  const [rows, setRows] = useState(() =>
+    [1, 2, 3].map(pos => {
+      const p = existing.find(x => x.position === pos)
+      return { position: pos, title: p?.title ?? '', sponsor: p?.sponsor ?? '' }
+    }),
+  )
+  const setRow = (i: number, patch: Partial<{ title: string; sponsor: string }>) =>
+    setRows(rs => rs.map((x, j) => (j === i ? { ...x, ...patch } : x)))
+  const save = () => {
+    saveMonthPrizes(setState, month, rows.filter(x => x.title.trim()).map(x => ({ position: x.position, title: x.title.trim(), sponsor: x.sponsor.trim() || undefined })))
+    navigation.goBack()
+  }
+  return (
+    <Screen header={<TopBar title="Set prizes" onBack={navigation.goBack} />}>
+      <Text variant="bodySm" color="textSecondary">Prizes for {monthName(month)}. Winners can claim once the month closes. Partner-funded prizes show the sponsor to the whole leaderboard.</Text>
+      {rows.map((x, i) => (
+        <Card key={x.position} style={{ gap: space.md }}>
+          <Text variant="label">{MEDALS[i]} {ordinal(x.position)} place</Text>
+          <TextField label="Prize" placeholder="e.g. £25 American Golf voucher" value={x.title} onChangeText={t => setRow(i, { title: t })} />
+          <TextField label="Sponsor (optional)" placeholder="e.g. American Golf" value={x.sponsor} onChangeText={t => setRow(i, { sponsor: t })} />
+        </Card>
+      ))}
+      <Button label="Save prizes" onPress={save} />
+    </Screen>
+  )
+}
+
+export function ClaimRewardScreen({ route, navigation }: ScreenProps<'ClaimReward'>) {
+  const [state, setState] = useStore()
+  const user = me(state)
+  const prize = state.prizes.find(p => p.id === route.params.prizeId)
+  const [claim, setClaim] = useState(() => (prize ? claimForPrize(state, prize.id, user.id) : undefined))
+  if (!prize) return <Screen header={<TopBar title="Reward" onBack={navigation.goBack} />}><Text>Not found.</Text></Screen>
+
+  const doClaim = () => {
+    const code = makeRewardCode()
+    claimPrize(setState, prize.id, user.id, code)
+    setClaim({ id: '', prizeId: prize.id, playerId: user.id, at: Date.now(), code, status: 'pending' })
+  }
+  const share = () => { if (claim) Share.share({ message: `My BirdieUp reward: ${prize.title} — code ${claim.code}` }).catch(() => notify('Sharing is not available here')) }
+
+  return (
+    <Screen header={<TopBar title="Your reward" onBack={navigation.goBack} />}>
+      <View style={{ alignItems: 'center', gap: space.sm, paddingVertical: space.lg }}>
+        <Text variant="displayXl">🏆</Text>
+        <Text variant="title" align="center">{prize.title}</Text>
+        {prize.sponsor ? <Text variant="caption" color="textSecondary">Sponsored by {prize.sponsor}</Text> : null}
+      </View>
+      {claim ? (
+        <>
+          <Card style={{ gap: space.xs, alignItems: 'center' }}>
+            <Text variant="caption" color="textSecondary">Your redemption code</Text>
+            <Text variant="displayXl" color="textAccent">{claim.code}</Text>
+          </Card>
+          <Text variant="caption" color="textSecondary" align="center">Show this code at {prize.sponsor ?? 'the partner'} to redeem. A confirmation is on its way to your email.</Text>
+          <Button label="Share code" variant="secondary" onPress={share} />
+          <Button label="Done" onPress={() => navigation.goBack()} />
+        </>
+      ) : (
+        <>
+          <Text variant="body" align="center" color="textSecondary">You've earned this reward. Claim it to get your redemption code.</Text>
+          <Button label="Claim reward" onPress={doClaim} />
+        </>
+      )}
     </Screen>
   )
 }
