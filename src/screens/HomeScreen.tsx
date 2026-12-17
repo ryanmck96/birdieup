@@ -5,19 +5,18 @@ import { Animated, Share, View, type ScrollViewInstance, type NativeScrollEvent,
 import { color, space, size } from '../theme'
 import { AppHeader, Button, EmptyState, FadeIn, LinkButton, PromoCard, QuickActions, SectionHeader, Text, TierBadge, type QuickAction } from '../components'
 import { today, useStore } from '../store'
-import { courseById, fmtIndex, me, monthKey, monthlyLeaderboard, playedRounds, playerStats, playerTier } from '../domain'
+import { courseById, fmtIndex, me, monthKey, monthlyLeaderboard, playedRounds, ordinal, playerStats, playerTier, unclaimedWins } from '../domain'
 import { tierTips } from '../tiers'
 import { memberPrefix } from '../signup'
 import { usePlayFlow } from './PlayFlow'
 import { FeedItem, feedEntries, feedKey } from './ActivityFeed'
 import { TipList } from './TierTips'
+import { WonCard } from './WonCard'
 import { TAB_BAR_SPACE, notify } from './shared'
 import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs'
 import type { TabParams } from '../navigation'
 
 const FEED_PREVIEW = 4
-
-const ordinal = (n: number) => `${n}${['th', 'st', 'nd', 'rd'][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] ?? 'th'}`
 
 const greetingFor = (d: Date) => (d.getHours() < 12 ? 'Good morning' : d.getHours() < 18 ? 'Good afternoon' : 'Good evening')
 
@@ -34,6 +33,7 @@ export function HomeScreen({ navigation }: BottomTabScreenProps<TabParams, 'Home
   const tier = playerTier(user.id, state)
   const tips = tierTips(playedRounds(user.id, state), today())
   const feed = feedEntries(state)
+  const wins = unclaimedWins(state, user.id)
   const live = state.rounds.find(r => !r.complete)
   const root = navigation.getParent()
 
@@ -74,6 +74,14 @@ export function HomeScreen({ navigation }: BottomTabScreenProps<TabParams, 'Home
         onScrollEndDrag={e => { if (!e.nativeEvent.velocity?.y) settle(e) }} onMomentumScrollEnd={settle}
         scrollIndicatorInsets={{ top: header.height }}
         contentContainerStyle={{ paddingHorizontal: size.screenGutter, paddingTop: header.height + space.md, paddingBottom: TAB_BAR_SPACE, gap: space.xxl }}>
+        {wins.map(w => (
+          <FadeIn key={w.prize.id}>
+            <WonCard win={w} onPress={() => {
+              navigation.navigate('Rewards', { month: w.prize.month })
+              root?.navigate('ClaimReward', { prizeId: w.prize.id })
+            }} />
+          </FadeIn>
+        ))}
         {live && (
           <Button label={`Resume round · ${courseById(state, live.courseId)?.name ?? ''}`} onPress={() => root?.navigate('Round', { id: live.id })} />
         )}

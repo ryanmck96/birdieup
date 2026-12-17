@@ -1,46 +1,48 @@
 // Rewards tab: monthly club leaderboard with position points (spec 2.2, 3), competitions list,
 // tournament detail with countback + CSV share, and create-tournament (spec 2.5).
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Share, View } from 'react-native'
 import { color, radius, space } from '../theme'
 import {
   Avatar, Button, Card, Checkbox, ListRow, Location, Screen, SegmentedControl, StatRow, Tag, Text, TextField, TopBar,
 } from '../components'
 import { addPlayer, claimPrize, saveMonthPrizes, today, uid, useStore, type Tournament } from '../store'
-import { POSITION_POINTS, claimForPrize, claimablePrize, eventLeaderboard, fmtDate, fmtIndex, fmtLabel, makeRewardCode, me, orNR, monthKey, monthlyLeaderboard, prizesForMonth, toParStr } from '../domain'
+import { POSITION_POINTS, claimForPrize, eventLeaderboard, fmtDate, fmtIndex, fmtLabel, makeRewardCode, me, orNR, monthKey, monthLabel, monthlyLeaderboard, ordinal, prizesForMonth, shiftMonth, toParStr, unclaimedWins } from '../domain'
 import type { Format } from '../scoring'
 import { CoursePickerField, usePlayFlow } from './PlayFlow'
 import { DataTable, TAB_BAR_SPACE, notify } from './shared'
+import { WonCard } from './WonCard'
 import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs'
 import type { ScreenProps, TabParams } from '../navigation'
 
-const monthName = (key: string) => new Date(`${key}-01T00:00:00`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })
-const shiftMonth = (key: string, by: number) => {
-  const d = new Date(`${key}-01T00:00:00`)
-  d.setMonth(d.getMonth() + by)
-  return d.toISOString().slice(0, 7)
-}
 const MEDALS = ['🥇', '🥈', '🥉']
-const ordinal = (n: number) => `${n}${['th', 'st', 'nd', 'rd'][(n % 100 - 20) % 10] ?? ['th', 'st', 'nd', 'rd'][n % 100] ?? 'th'}`
 
-export function RewardsScreen({ navigation }: BottomTabScreenProps<TabParams, 'Rewards'>) {
+export function RewardsScreen({ navigation, route }: BottomTabScreenProps<TabParams, 'Rewards'>) {
   const [state] = useStore()
   const [month, setMonth] = useState(monthKey(today()))
+  // Home's "You won!" card opens the month of the win, so the code is in view after claiming
+  useEffect(() => { if (route.params?.month) setMonth(route.params.month) }, [route.params])
   const board = monthlyLeaderboard(state, month)
   const user = me(state)
   const myRank = board.findIndex(r => r.player.id === user.id)
   const current = month === monthKey(today())
   const events = state.tournaments.slice().sort((a, b) => b.date.localeCompare(a.date))
   const prizes = prizesForMonth(state, month)
-  const claimable = claimablePrize(state, month, user.id)
+  const wins = unclaimedWins(state, user.id)
   const myClaim = prizes.map(p => claimForPrize(state, p.id, user.id)).find(Boolean)
 
   return (
     <Screen header={<TopBar title="Rewards" />} bottomInset={TAB_BAR_SPACE}>
+      {wins.map(w => (
+        <WonCard key={w.prize.id} win={w} onPress={() => {
+          setMonth(w.prize.month)
+          navigation.getParent()?.navigate('ClaimReward', { prizeId: w.prize.id })
+        }} />
+      ))}
       <View style={{ backgroundColor: color.surfaceInverseDeep, borderRadius: radius.xl, padding: space.xl, gap: space.lg }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
           <Text variant="label" color="textInverse" onPress={() => setMonth(m => shiftMonth(m, -1))} accessibilityRole="button" accessibilityLabel="Previous month">‹</Text>
-          <Text variant="label" color="textInverse">{monthName(month)}</Text>
+          <Text variant="label" color="textInverse">{monthLabel(month)}</Text>
           <Text variant="label" color="textInverse" onPress={() => !current && setMonth(m => shiftMonth(m, 1))} accessibilityRole="button" accessibilityLabel="Next month" style={{ opacity: current ? 0.3 : 1 }}>›</Text>
         </View>
         <View style={{ alignItems: 'center', gap: space.sm }}>
@@ -62,13 +64,6 @@ export function RewardsScreen({ navigation }: BottomTabScreenProps<TabParams, 'R
           <Text variant="heading">Prizes</Text>
           <Button inline variant="secondary" label="Set prizes" onPress={() => navigation.getParent()?.navigate('ManagePrizes', { month })} />
         </View>
-        {claimable && (
-          <Card onPress={() => navigation.getParent()?.navigate('ClaimReward', { prizeId: claimable.id })} style={{ backgroundColor: color.surfaceInverseDeep, gap: space.xs }}>
-            <Text variant="label" color="textAccent">You finished {ordinal(myRank + 1)} — claim your prize</Text>
-            <Text variant="title" color="textInverse">{claimable.title}</Text>
-            <Text variant="caption" color="textInverse" style={{ opacity: 0.7 }}>Tap to claim ›</Text>
-          </Card>
-        )}
         {prizes.length === 0
           ? <Text variant="bodySm" color="textSecondary">No prizes set for this month yet.{current ? ' Add partner-funded prizes to drive the leaderboard.' : ''}</Text>
           : <View>
@@ -256,7 +251,7 @@ export function ManagePrizesScreen({ route, navigation }: ScreenProps<'ManagePri
   }
   return (
     <Screen header={<TopBar title="Set prizes" onBack={navigation.goBack} />}>
-      <Text variant="bodySm" color="textSecondary">Prizes for {monthName(month)}. Winners can claim once the month closes. Partner-funded prizes show the sponsor to the whole leaderboard.</Text>
+      <Text variant="bodySm" color="textSecondary">Prizes for {monthLabel(month)}. Winners can claim once the month closes. Partner-funded prizes show the sponsor to the whole leaderboard.</Text>
       {rows.map((x, i) => (
         <Card key={x.position} style={{ gap: space.md }}>
           <Text variant="label">{MEDALS[i]} {ordinal(x.position)} place</Text>
@@ -296,7 +291,7 @@ export function ClaimRewardScreen({ route, navigation }: ScreenProps<'ClaimRewar
             <Text variant="caption" color="textSecondary">Your redemption code</Text>
             <Text variant="displayXl" color="textAccent">{claim.code}</Text>
           </Card>
-          <Text variant="caption" color="textSecondary" align="center">Show this code at {prize.sponsor ?? 'the partner'} to redeem. A confirmation is on its way to your email.</Text>
+          <Text variant="caption" color="textSecondary" align="center">Show this code at {prize.sponsor ?? 'the partner'} to redeem. It stays in Rewards, under {monthLabel(prize.month)}.</Text>
           <Button label="Share code" variant="secondary" onPress={share} />
           <Button label="Done" onPress={() => navigation.goBack()} />
         </>

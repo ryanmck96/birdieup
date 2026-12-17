@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { claimForPrize, makeRewardCode, monthClosed, prizesForMonth } from './rewards.ts'
+import { claimForPrize, makeRewardCode, monthClosed, prizesForMonth, shiftMonth } from './rewards.ts'
 import type { MonthPrize, State } from './store.ts'
 
 const base = (over: Partial<State> = {}): State => ({
@@ -20,6 +20,20 @@ test('monthClosed is true only for past months', () => {
   assert.equal(monthClosed('2026-10', '2026-11-15'), true)
   assert.equal(monthClosed('2026-11', '2026-11-15'), false)
   assert.equal(monthClosed('2026-12', '2026-11-15'), false)
+})
+
+test('shiftMonth moves one month at a time, in any time zone', () => {
+  const was = process.env.TZ
+  for (const tz of ['Europe/London', 'Asia/Dubai', 'America/Los_Angeles']) {
+    process.env.TZ = tz
+    assert.equal(shiftMonth('2026-12', -1), '2026-11')
+    assert.equal(shiftMonth('2026-08', -1), '2026-07')
+    assert.equal(shiftMonth('2026-10', 1), '2026-11')
+    assert.equal(shiftMonth('2027-01', -1), '2026-12')
+    assert.equal(shiftMonth('2026-12', 1), '2027-01')
+  }
+  if (was === undefined) delete process.env.TZ
+  else process.env.TZ = was
 })
 
 test('prizesForMonth filters by month and sorts by position', () => {

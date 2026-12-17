@@ -6,11 +6,14 @@ import {
 import { penaltyStrokes } from './penalties'
 import { tierStatus, type PlayedRound } from './tiers'
 import type { CourseRecord, MonthPrize, Player, Round, State, Tournament } from './store'
-import { claimForPrize, makeRewardCode, monthClosed, prizesForMonth } from './rewards'
+import { claimForPrize, makeRewardCode, monthClosed, prizesForMonth, shiftMonth } from './rewards'
 
 export const fmtLabel = (f: Format) => (f === 'stableford' ? 'Stableford' : 'Stroke play')
 export const toParStr = (n: number) => (n === 0 ? 'E' : n > 0 ? `+${n}` : `${n}`)
 export const fmtDate = (iso: string) => { const [y, m, d] = iso.split('-'); return `${d}/${m}/${y.slice(2)}` }
+/** '2026-11' as 'November 2026'. */
+export const monthLabel = (key: string) => new Date(`${key}-01T00:00:00`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })
+export const ordinal = (n: number) => `${n}${['th', 'st', 'nd', 'rd'][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] ?? 'th'}`
 export const fmtIndex = (n: number) => (n < 0 ? `+${Math.abs(n).toFixed(1)}` : n.toFixed(1))
 
 export function timeAgo(ms: number, now = Date.now()) {
@@ -281,7 +284,7 @@ export function headToHead(aId: string, bId: string, s: State) {
 
 // ---------- monthly prizes & claims ----------
 
-export { claimForPrize, makeRewardCode, monthClosed, prizesForMonth }
+export { claimForPrize, makeRewardCode, monthClosed, prizesForMonth, shiftMonth }
 
 /** The prize a player can claim for a closed month: they finished in a prize position and haven't claimed it yet. */
 export function claimablePrize(s: State, month: string, playerId: string): MonthPrize | null {
@@ -292,3 +295,12 @@ export function claimablePrize(s: State, month: string, playerId: string): Month
   if (!prize || claimForPrize(s, prize.id, playerId)) return null
   return prize
 }
+
+export interface Win { prize: MonthPrize; position: number }
+
+/** Every prize the player has won and not claimed yet, from any closed month, newest first. */
+export const unclaimedWins = (s: State, playerId: string): Win[] =>
+  [...new Set(s.prizes.map(p => p.month))].sort().reverse()
+    .map(month => claimablePrize(s, month, playerId))
+    .filter(p => p !== null)
+    .map(prize => ({ prize, position: prize.position }))

@@ -16,7 +16,7 @@ import { RewardsScreen, TournamentScreen, CreateTournamentScreen, ManagePrizesSc
 import { RoundScreen, RoundDetailScreen } from './screens/RoundScreens'
 import { ProfileScreen, AddCourseScreen } from './screens/SettingsScreens'
 
-export type TabParams = { Home: undefined; Stats: undefined; Friends: undefined; Rewards: undefined }
+export type TabParams = { Home: undefined; Stats: undefined; Friends: undefined; Rewards: { month: string } | undefined }
 
 export type RootParams = {
   Welcome: undefined
