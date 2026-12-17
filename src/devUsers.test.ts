@@ -5,7 +5,7 @@ import { tierStatus, type PlayedRound, type TierId } from './tiers.ts'
 
 const TODAY = '2026-12-09'
 // The app also adds handicap-drop XP; leaving it out here tests the floor each tier must clear.
-const played = (s: ReturnType<typeof makeDevUser>): PlayedRound[] => s.rounds.map(r => {
+const played = (s: ReturnType<typeof makeDevUser>): PlayedRound[] => s.rounds.filter(r => r.scoreType !== 'competition').map(r => {
   const c = s.courses.find(x => x.id === r.courseId)!
   const scores = r.scores.me
   return {
@@ -19,7 +19,9 @@ for (const tier of Object.keys(DEV_PLANS) as TierId[]) {
   test(`${tier} test user lands in the ${tier} tier`, () => {
     const s = makeDevUser(tier, TODAY)
     assert.ok(isDevUser(s))
-    assert.equal(s.rounds.length, DEV_PLANS[tier].rounds)
+    assert.equal(s.rounds.filter(r => r.scoreType !== 'competition').length, DEV_PLANS[tier].rounds)
+    assert.equal(s.tournaments.length, 1)
+    assert.equal(s.prizes.length, 1)
     assert.ok(s.rounds.every(r => r.complete && r.date < TODAY && r.scores.me.length === 18))
     const st = tierStatus(played(s), TODAY)
     assert.equal(st.tier.id, tier, `${st.xp} XP`)

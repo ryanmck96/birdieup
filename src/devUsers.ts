@@ -1,6 +1,6 @@
 // Development only: ready-made accounts, one per tier, with finished rounds over the last 3 months.
 // Each replaces everything on the phone, so DevUsers.tsx backs up the real account first.
-import type { CourseRecord, Round, State } from './store'
+import type { CourseRecord, MonthPrize, Round, State, Tournament } from './store'
 import type { TierId } from './tiers'
 
 interface Plan {
@@ -80,6 +80,28 @@ export function makeDevUser(tier: TierId, today: string): State {
       complete: true, likes: [], comments: [],
     }
   })
+  // Dev-only reward fixture: a past-month society competition the player wins (verified by a
+  // partner), plus a partner-funded prize for that month, so the Rewards claim flow can be tested.
+  // Dated the last day of the previous month, so the month is closed and the prize is claimable.
+  // Strip this block (and the Tournament/MonthPrize imports) before release.
+  const prevMonthEnd = new Date(`${today}T12:00:00Z`)
+  prevMonthEnd.setUTCDate(1)
+  prevMonthEnd.setUTCDate(0)
+  const compDate = prevMonthEnd.toISOString().slice(0, 10)
+  const compRound: Round = {
+    id: 'dev-comp-r', courseId: courses[0].id, teeName: 'Blue', date: compDate, format: 'stroke',
+    holes: PAR.map((_, h) => h), scoreType: 'competition', playerIds: ['me', 'dev-f1'],
+    handicaps: { me: plan.index, 'dev-f1': 15 },
+    scores: { me: card(plan.avg, Object.values(SPECIAL), {}, 99), 'dev-f1': card(plan.avg + 18, Object.values(SPECIAL), {}, 123) },
+    putts: { me: Array(18).fill(2), 'dev-f1': Array(18).fill(2) },
+    complete: true, attestedBy: 'dev-f1', likes: [], comments: [],
+  }
+  const comp: Tournament = {
+    id: 'dev-comp', name: 'Society Monthly Cup', courseId: courses[0].id, teeName: 'Blue',
+    date: compDate, format: 'stroke', playerIds: ['me', 'dev-f1'], roundIds: [compRound.id],
+  }
+  const prize: MonthPrize = { id: 'dev-prize', month: compDate.slice(0, 7), position: 1, title: '£20 McGurk’s Golf voucher', sponsor: 'McGurk’s Golf' }
+
   return {
     profile: { signedIn: true, email: `${tier}${DEV_EMAIL_DOMAIN}`, autoHandicap: true, startIndex: plan.index, club: 'Test Golf Club', usualTee: 'Blue' },
     players: [
@@ -88,9 +110,9 @@ export function makeDevUser(tier: TierId, today: string): State {
     ],
     courses,
     recentCourseIds: courses.slice(0, 3).map(c => c.id),
-    rounds,
-    tournaments: [],
-    prizes: [],
+    rounds: [...rounds, compRound],
+    tournaments: [comp],
+    prizes: [prize],
     claims: [],
   }
 }
